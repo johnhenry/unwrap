@@ -208,3 +208,16 @@ test('custom formats', async () => {
   U.setFormats([]);
   assert.notEqual((await A('ord_eu_1766390400')).label, 'Order ID');
 });
+
+test('urls with unescaped spaces', async () => {
+  const s = 'https://a.example.test/docs?q=red shoes&page=2 b#top part', n = await A(s);
+  assert.equal(n.kind, 'url'); const f = Object.fromEntries(n.fields.map((x) => [x.k, x.v]));
+  assert.equal(f['?q'], 'red shoes'); assert.equal(f['?page'], '2 b'); assert.equal(f.Path, '/docs'); assert.match(f.Encoded, /q=red%20shoes&page=2%20b/);
+  const q = n.children.find((c) => c.via === '?q'); assert.equal((await U.rewrap(q, 'blue')).value, s.replace('red shoes', 'blue'));
+  for (const t of ['https://a.example.test/?q=x is broken', 'https://a.example.test/?q=x&y=2 is broken', 'https://a.example.test/?q=red shoes', 'https://a.example.test/my docs?q=1&p=2']) {
+    const m = await A(t); assert.equal(m.kind, 'text', t); assert.ok(m.alts.some((a) => a.kind === 'url')); assert.equal((await A(t, { as: 'url' })).kind, 'url');
+  }
+  for (const t of ['https://a.example.test/?q=x and https://b.example.test/?y=1&z=2', 'see https://a.example.test/?q=x or a&b=c', 'https://a.example.test/?q=a\nb&c=d']) assert.notEqual((await A(t)).kind, 'url', t);
+  assert.equal((await A('https://a.example.test/?q=red shoes&p=1\nhttps://b.example.test/')).kind, 'list');
+  assert.equal((await A('https://a.example.test/?q=x broken\nhttps://b.example.test/ down')).kind, 'text');
+});

@@ -14,6 +14,8 @@ final class App: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUIDele
     private var hotKey: EventHotKeyRef?
     private var hotKeyStatus: OSStatus = noErr
     private let testing = CommandLine.arguments.contains("--self-test")
+    // The self-test uses a clipboard of its own, so it never reads or changes yours.
+    private lazy var clipboard = testing ? NSPasteboard(name: NSPasteboard.Name("me.johnhenry.unwrap.self-test")) : .general
 
     func applicationDidFinishLaunching(_ note: Notification) {
         makeMenus()
@@ -100,7 +102,7 @@ final class App: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUIDele
     }
 
     @objc func unwrapClipboard() {
-        let text = NSPasteboard.general.string(forType: .string)
+        let text = clipboard.string(forType: .string)
         showWindow()
         if let text { send(text) }
     }
@@ -133,7 +135,38 @@ final class App: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUIDele
         panel.beginSheetModal(for: window) { completionHandler($0 == .OK ? panel.urls : nil) }
     }
 
-    // `Unwrap --self-test out.png` decodes a sample without touching the clipboard, prints what it saw and exits.
+    // Presses the real shortcut if this process may post keys; otherwise hands the app the same event the system would.
+    private func pressShortcut() -> String {
+        guard hotKeyStatus == noErr else { return "not registered" }
+        if CGPreflightPostEventAccess() {
+            for down in [true, false] {
+                let key = CGEvent(keyboardEventSource: nil, virtualKey: CGKeyCode(kVK_ANSI_U), keyDown: down)
+                key?.flags = [.maskControl, .maskAlternate]
+                key?.post(tap: .cghidEventTap)
+            }
+            return "real key press"
+        }
+        var event: EventRef?
+        CreateEvent(nil, OSType(kEventClassKeyboard), UInt32(kEventHotKeyPressed), 0, 0, &event)
+        SendEventToEventTarget(event, GetApplicationEventTarget())
+        return "simulated event"
+    }
+
+    private func testShortcut(then done: @escaping @MainActor () -> Void) {
+        clipboard.clearContents()
+        clipboard.setString("30 9 * * 1-5", forType: .string)
+        let how = pressShortcut()
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [self] in
+            web.evaluateJavaScript("document.querySelector('.route').innerText") { [self] route, _ in
+                print("shortcut:", how, "| window visible:", window.isVisible, "| key:", window.isKeyWindow, "| shows:", route ?? "nothing")
+                if #available(macOS 15.4, *) { print("clipboard access (0 default, 1 ask, 2 always, 3 never):", NSPasteboard.general.accessBehavior.rawValue) }
+                clipboard.releaseGlobally()
+                done()
+            }
+        }
+    }
+
+    // `Unwrap --self-test out.png` decodes samples, tries the shortcut, prints what it saw and exits.
     private func selfTest() {
         let js = """
         const wait = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -153,7 +186,7 @@ final class App: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUIDele
                 if let out = CommandLine.arguments.last, out.hasSuffix(".png"), let tiff = image?.tiffRepresentation, let png = NSBitmapImageRep(data: tiff)?.representation(using: .png, properties: [:]) {
                     try? png.write(to: URL(fileURLWithPath: out))
                 }
-                exit(0)
+                self.testShortcut { exit(0) }
             }
         }
     }
