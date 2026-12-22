@@ -1781,8 +1781,8 @@ message Value { oneof kind { NullValue null_value = 1; double number_value = 2; 
 
 /** Parse .proto text into { messages: Map(name -> { name, fields: Map(number -> field) }), enums: Map(name -> Map(number -> name)) }. */
 function parseProto(text, into = { messages: new Map(), enums: new Map() }) {
-  const src = text.replace(/"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|\/\/[^\n]*|\/\*[\s\S]*?\*\//g, (m) => (m[0] === '/' ? m.replace(/[^\n]/g, ' ') : m));
-  const toks = [...src.matchAll(/"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|[A-Za-z_][\w.]*|\.[A-Za-z_][\w.]*|-?\d[\w.+-]*|[^\s\w]/g)].map((m) => ({ v: m[0], at: m.index }));
+  const src = text.replace(/"(?:\\.|[^"\\\n])*"?|'(?:\\.|[^'\\\n])*'?|\/\/[^\n]*|\/\*[\s\S]*?(?:\*\/|$)/g, (m) => (m[0] === '/' ? m.replace(/[^\n]/g, ' ') : m));
+  const toks = [...src.matchAll(/"(?:\\.|[^"\\\n])*"?|'(?:\\.|[^'\\\n])*'?|[A-Za-z_][\w.]*|\.[A-Za-z_][\w.]*|-?\d[\w.+-]*|[^\s\w]/g)].map((m) => ({ v: m[0], at: m.index }));
   let i = 0, pkg = '';
   const fail = (why) => { const at = toks[Math.min(i, toks.length - 1)]?.at ?? 0; throw new Error(`Line ${src.slice(0, at).split('\n').length} of the .proto file: ${why}`); };
   const peek = () => toks[i]?.v, next = () => { if (i >= toks.length) { fail('it ends too early.'); } return toks[i++].v; };
@@ -1796,14 +1796,16 @@ function parseProto(text, into = { messages: new Map(), enums: new Map() }) {
   };
   const message = (scope, given) => {
     const name = given || scope + next(), fields = new Map(); into.messages.set(name, { name, fields });
-    const body = () => {
+    if (name.split('.').length > 64) fail('messages are nested too deeply.');
+    const body = (depth = 0) => {
+      if (depth > 64) fail('oneof blocks are nested too deeply.');
       want('{');
       while (peek() !== '}') {
         const v = peek();
         if (v === ';') { i++; continue; }
         if (v === 'message' && toks[i + 2]?.v === '{') { i++; message(`${name}.`); continue; }
         if (v === 'enum' && toks[i + 2]?.v === '{') { i++; enumeration(`${name}.`); continue; }
-        if (v === 'oneof' && toks[i + 2]?.v === '{') { i += 2; body(); continue; }
+        if (v === 'oneof' && toks[i + 2]?.v === '{') { i += 2; body(depth + 1); continue; }
         if (/^(option|reserved|extensions|extend)$/.test(v) && toks[i + 1]?.v !== '=') { statement(); continue; }
         const f = { scope: name };
         if (/^(repeated|optional|required)$/.test(v)) { i++; f.repeated = v === 'repeated'; }
@@ -1875,7 +1877,7 @@ function decodeWith(sc, name, b, depth = 0) {
       const entry = { messages: new Map(sc.messages).set('*entry', { fields: new Map([[1, { name: 'key', type: f.key, scope: f.scope }], [2, { name: 'value', type: f.type, scope: f.scope }]]) }), enums: sc.enums };
       const r = decodeWith(entry, '*entry', take(Number(varint())), depth + 1), m = out.get(f.name) || [];
       if (r.unknown) throw new Error('entry');
-      m.push([String(r.value.key ?? ''), r.value.value ?? null]); out.set(f.name, m); m.map = true; continue;
+      m.push([String(r.value.key ?? (f.key === 'string' ? '' : f.key === 'bool' ? false : 0)), r.value.value ?? null]); out.set(f.name, m); m.map = true; continue;
     }
     if (wire === 2 && needs !== 2 && f.repeated) { const end = Number(varint()) + o; if (end > b.length) throw new Error('short'); const list = out.get(f.name) || []; while (o < end) list.push(one()); if (o !== end) throw new Error('packed'); out.set(f.name, list); continue; }
     if (wire !== needs) throw new Error('wire');
@@ -2142,7 +2144,7 @@ async function verifyHash(data, expected) {
 const DEEP = 9, ANY_SECRET = secretsAnywhere();
 const PLACEHOLDER = /^REDACTED-[A-Z0-9-]+-\d+$/;
 const snake = (k) => k.replace(/([a-z0-9])([A-Z])/g, '$1_$2').toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|[_\d]+$/g, '');
-const SENSITIVE = /(password|passwd|passphrase|passcode|secret|token|api_?key|sessid|sessionid|credentials?)$|(^|_)(pwd|jwt|pat|(secret|access|private|signing|encryption|master|account|shared|auth|license|subscription|service|admin|webhook|storage)_?key|authorization|cookie|session|session_id|sid|otp|totp|pin|cvv|cvc|csrf|xsrf|saml_?response|saml_?assertion|refresh|mnemonic|seed_phrase)$|_pass$/;
+const SENSITIVE = /(password|passwd|passphrase|passcode|secret|token|api_?key|sessid|sessionid|credentials?)$|(^|_)(pwd|jwt|pat|(secret|access|private|signing|encryption|master|account|shared|auth|license|subscription|service|admin|webhook|storage)_?key|authorization|cookie|session|session_id|sid|otp|totp|pin|cvv|cvc|csrf|xsrf|saml_?response|saml_?assertion|refresh|mnemonic|seed_phrase|secret_key_base)$|_pass$/;
 const IN_URL = /^(key|code|sig|signature|x_amz_signature|x_amz_credential|x_goog_signature|x_goog_credential|auth|pass|hmac)$/;
 const GROUP = /(^|_)(secrets|passwords|credentials|tokens|cookies|api_?keys)$/;
 const seenNames = new Map(); // the same few names come up on every line
@@ -2181,6 +2183,7 @@ function jsonEnd(s, i, limit) {
   }
   return -1;
 }
+function tooDeep(s) { let d = 0, str = false; for (let i = 0; i < s.length; i++) { const c = s[i]; if (str) { if (c === '\\') i++; else if (c === '"') str = false; } else if (c === '"') str = true; else if (c === '{' || c === '[') { if (++d > 500) return true; } else if (c === '}' || c === ']') d--; } return false; }
 const luhn = (d) => { let n = 0; [...d].reverse().forEach((c, i) => { let x = +c; if (i % 2 && (x *= 2) > 9) x -= 9; n += x; }); return n % 10 === 0; };
 const mixed = (t) => /[a-z]/.test(t) && /[A-Z]/.test(t) && /\d/.test(t);
 
@@ -2251,7 +2254,7 @@ class Redactor {
     }
     let f = this.found.get(name);
     if (!f) this.found.set(name, f = { name, what, count: 0, where: at.join(' › '), paths: new Set(), positions: [] });
-    f.count++; if (f.paths.size < 200) f.paths.add(at.join(' › ')); if (this.pos !== null) f.positions.push(this.pos);
+    f.count++; if (f.paths.size < 1e5) f.paths.add(at.join(' › ')); if (this.pos !== null) f.positions.push(this.pos);
     return name;
   }
   skip(value, why, at) {
@@ -2301,7 +2304,7 @@ class Redactor {
   /** A token without its signature is useless to a thief but its claims can still be read, so only the signature goes. */
   async jwt(t, at, depth = 0) {
     const p = t.split('.');
-    let head, body; try { head = tryText(b64ToBytes(p[0])); JSON.parse(head); body = tryText(b64ToBytes(p[1])); JSON.parse(body); } catch { return this.hide(t, 'token', at); }
+    let head, body; try { head = tryText(b64ToBytes(p[0])); JSON.parse(head); body = tryText(b64ToBytes(p[1])); JSON.parse(body); if (head === null || body === null) throw 0; } catch { return this.hide(t, 'token', at); }
     if (p.length !== 3 || depth > DEEP) return this.hide(t, 'encrypted token', at);
     const clean = await this.clean(body, [...at, 'JWT'], depth + 1);
     const b = clean === body ? p[1] : bytesToB64(toBytes(clean)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
@@ -2339,6 +2342,8 @@ class Redactor {
     return scheme + (user === undefined ? '' : user + '@') + path + (q || '') + (hash || '');
   }
   async json(s, at, depth, base = null) {
+    // Reading a tree recurses, so one nested absurdly deep is read as plain text instead.
+    if (tooDeep(s)) return this.sweep(s, at, depth + 1, ['json']);
     const edits = [], root = jsonAst(s);
     const put = (n, v) => { if (v !== n.v) edits.push([n.a, n.b, JSON.stringify(v)]); };
     const mark = (n) => { if (base !== null) this.pos = base + n.a; };
@@ -2354,6 +2359,7 @@ class Redactor {
         mark(k); put(k, await this.sweep(name, [...at, path], depth + 1));
         if (jwk && /^(d|p|q|dp|dq|qi|k)$/.test(name) && v.t === 'str') { mark(v); put(v, this.hide(v.v, 'private key', [...at, p])); continue; }
         // { "name": "Cookie", "value": "…" }, as HAR files and many settings files write it
+        if (key && v.t === 'str' && /^(value|val)$/i.test(name) && isSensitive(key)) { await walk(v, p, key, force); continue; } // "password": { "value": "…" }
         if (label !== undefined && /^value$/i.test(name) && v.t === 'str') { await walk(v, p, force ? 'cookie value' : label, force && !/^(name|key)$/.test(name)); continue; }
         if (force && /^(name|key|domain|path|expires|sameSite|type|id)$/.test(name)) { await walk(v, p, null, false); continue; }
         await walk(v, p, name, force || ((v.t === 'obj' || v.t === 'arr') && GROUP.test(snake(name))));
@@ -2427,8 +2433,10 @@ class Redactor {
     const add = (a, b, go, rank = 5) => { if (b > a) out.push({ a, b, go, rank }); };
     const each = (re, fn) => { for (const m of s.matchAll(re)) fn(m, m.index, m.index + m[0].length); };
     /** Where an unquoted header value ends: at the quote that opened it (curl -H '…'), else at the line end. */
+    let lineEnd = -1;
     const headerEnd = (from, keyAt) => {
-      const q = s[keyAt - 1]; let e = s.slice(from).search(/[\r\n]/); e = e < 0 ? s.length : from + e;
+      if (from > lineEnd) { const br = /[\r\n]/g; br.lastIndex = from; lineEnd = br.exec(s)?.index ?? s.length; } // matches come in order
+      const q = s[keyAt - 1]; let e = lineEnd;
       if (q === '"' || q === "'") { const z = s.indexOf(q, from); if (z >= 0 && z < e) e = z; if (s[e - 1] === '\\') e--; }
       return e;
     };
@@ -2437,32 +2445,60 @@ class Redactor {
     if (has('REDACTED-')) each(/REDACTED-[A-Z0-9-]+-\d+/g, (m, a, b) => add(a, b, () => m[0], 0));
     for (const [a, v] of this.seen(s)) add(a, a + v.length, () => this.hide(v, this.known.get(v), at), 1);
     if (on('json') && (has('{') || has('['))) {
-      let fails = 0;
+      let fails = 0, spent = 0; // characters read for nothing; past a budget, only look a little way ahead
       for (let i = s.search(/[{[]/); i >= 0 && i < s.length; i++) {
         const c = s[i]; if (c !== '{' && c !== '[') { const n = s.slice(i, i + 65536).search(/[{[]/); if (n < 0) { i += 65535; continue; } i += n; }
         if (!/^[{[]\s*(["{[]|-?\d)/.test(s.slice(i, i + 200))) continue;
-        const line = s.indexOf('\n', i), end = jsonEnd(s, i, fails < 50 ? Math.min(s.length, i + 5e6) : line < 0 ? s.length : line);
-        if (end < 0) { fails++; continue; }
+        const line = fails < 50 ? -1 : s.indexOf('\n', i), limit = Math.min(s.length, i + (spent > 4 * s.length + 1e6 ? 200 : 5e6), line < 0 ? Infinity : line), end = jsonEnd(s, i, limit);
+        if (end < 0) { fails++; spent += limit - i; continue; }
         const a = i, part = s.slice(i, end);
-        try { JSON.parse(part); } catch { fails++; continue; }
+        try { JSON.parse(part); } catch { fails++; spent += end - i; continue; }
         add(a, end, () => this.json(part, at, depth, depth ? null : a)); i = end - 1;
       }
     }
-    if (has('-----BEGIN ')) each(/-----BEGIN ([A-Z0-9 ]*PRIVATE KEY[A-Z ]*)-----[\s\S]*?(?:-----END \1-----|$)/g, (m, a, b) => add(a, b, () => this.hide(m[0], 'private key', at), 1));
+    if (has('-----BEGIN ')) each(/-----BEGIN ([A-Z0-9 ]{0,40}PRIVATE KEY[A-Z ]{0,20})-----[\s\S]*?(?:-----END \1-----|$)/g, (m, a, b) => add(a, b, () => this.hide(m[0], 'private key', at), 1));
     if (colon) each(/(?<![\w-])((?:proxy-)?authorization|(?:set-)?cookie)(\s*:\s*)(?=[^\s"'\\])/gi, (m, a, b) => { const e = headerEnd(b, a), v = s.slice(b, e); if (v) add(a, e, async () => m[0] + (/cookie/i.test(m[1]) ? await this.cookies(v, [...at, m[1]], /^set/i.test(m[1])) : await this.auth(v, [...at, m[1]])), 2); });
     if (dash) each(/(?<=\s)(-b|--cookie)(\s+|=)(["'])([^"'\n]*=[^"'\n]*)\3/g, (m, a, b) => add(a, b, async () => m[1] + m[2] + m[3] + await this.cookies(m[4], [...at, 'Cookie']) + m[3], 2));
-    if (dash) each(/(?<=\s)(-u|--user|--proxy-user|-U)(\s+|=)(["']?)([^\s"':]+):([^\s"']+)\3/g, (m, a, b) => add(a, b, () => m[1] + m[2] + m[3] + m[4] + ':' + (NOT_SECRET.test(m[5]) ? m[5] : this.hide(m[5], 'password', [...at, m[1]])) + m[3], 2));
+    if (dash) each(/(?<=\s)(-u(?![a-z]+:\/\/)|-U|--user(?=[\s=])|--proxy-user)(\s*|=)(["']?)([^\s"':]+):([^\s"']+)\3/g, (m, a, b) => add(a, b, () => m[1] + m[2] + m[3] + m[4] + ':' + (NOT_SECRET.test(m[5]) || /^\/\//.test(m[5]) || /^\d+:\d+$/.test(`${m[4]}:${m[5]}`) ? m[5] : this.hide(m[5], 'password', [...at, m[1]])) + m[3], 2));
     if (dash) each(/(?<![\w-])--?([A-Za-z][\w-]*)(\s+)(["']?)([^\s"'-][^\s"']*)\3/g, (m, a, b) => { if (isSensitive(m[1]) && !NOT_SECRET.test(m[4])) add(a, b, async () => m[0].slice(0, m[0].length - m[4].length - m[3].length) + await this.named(m[4], m[1], [...at, `--${m[1]}`]) + m[3], 2); });
+    // Other places a name and its value sit apart: CDATA, key="…" value="…", form-data parts, netrc and Dockerfiles.
+    const apart = (name, value, a, where) => { if (value && isSensitive(name) && !NOT_SECRET.test(value.trim()) && !PLACEHOLDER.test(value)) add(a, a + value.length, () => this.named(value, name, [...at, where]), 2); };
+    if (has('<![CDATA[')) each(/<((?:\w+:)?[A-Za-z][\w.-]{0,80})(?:\s[^<>]{0,200})?>\s*<!\[CDATA\[([\s\S]{0,4000}?)\]\]>/g, (m, a, b) => apart(m[1], m[2], b - 3 - m[2].length, `<${m[1]}>`));
+    if (has('value')) {
+      each(/\b(?:name|key)\s*=\s*(\\?["'])([\w.:[\]-]{1,80})\1[^<>\n]{0,200}?\bvalue\s*=\s*(\\?["'])([^"'<>\n\\]+)(?=\3)/g, (m, a, b) => apart(m[2], m[4], b - m[4].length, m[2]));
+      each(/\bvalue\s*=\s*(\\?["'])([^"'<>\n\\]+)\1[^<>\n]{0,200}?\b(?:name|key)\s*=\s*(\\?["'])([\w.:[\]-]{1,80})\3/g, (m, a) => apart(m[4], m[2], a + m[0].indexOf(m[1]) + m[1].length, m[4]));
+    }
+    if (has('form-data')) each(/form-data;[^\r\n]{0,100}?\bname="([^"\r\n]{1,80})"[^\r\n]{0,200}\r?\n(?:[\w-]{1,40}:[^\r\n]{0,200}\r?\n){0,4}\r?\n([^\r\n]+)/g, (m, a, b) => apart(m[1], m[2], b - m[2].length, m[1]));
+    if (has('password')) each(/(?<![\w-])(?:machine\s+\S+|default)(?:\s+(?:login|account)\s+\S+)*\s+password\s+(\S+)/g, (m, a, b) => apart('password', m[1], b - m[1].length, 'netrc'));
+    if (has('ENV') || has('ARG')) each(/^([ \t]*(?:ENV|ARG)[ \t]+([A-Za-z_]\w*)[ \t]+["']?)([^\s"'=]+)(?=["']?[ \t]*$)/gm, (m, a) => apart(m[2], m[3], a + m[1].length, m[2]));
     if (has('</')) each(/<((?:\w+:)?[A-Za-z][\w.-]*)(?:\s[^<>]*)?>([^<]+)(?=<\/)/g, (m, a, b) => { if (isSensitive(m[1]) && !NOT_SECRET.test(m[2].trim())) add(a, b, async () => m[0].slice(0, m[0].length - m[2].length) + await this.named(m[2], m[1], [...at, `<${m[1]}>`]), 2); });
     if (colon || equals) each(/(?<![\w.]|[\w.]-)([A-Za-z_][\w.-]{0,80})(\\*["'`]|&quot;)?([^\S\n]*(?:=>|:=|:(?!\/\/)|=)[^\S\n]*)(\\*["'`]|&quot;)?/g, (m, a, from) => {
       if (!isSensitive(m[1]) || /authorization$|cookie$/i.test(m[1]) && !m[4]) return;
       const q = m[4]; let e;
+      if (!q && s[from] === '=' && /={1,2}\s/y.test(s.slice(from, from + 3))) return; // "token === null" compares, it does not assign
+      // YAML block: "password: |" and the more deeply indented lines under it
+      if (!q && colon && /[:=]/.test(m[3]) && (s[from] === '|' || s[from] === '>')) {
+        const head = /[|>][+-]?\d?[ \t]*\r?\n/y; head.lastIndex = from;
+        if (head.test(s)) {
+          const line = s.slice(s.lastIndexOf('\n', a) + 1, a), own = line.length - line.trimStart().length, next = /([ \t]*)([^\r\n]*)(\r?\n|$)/y;
+          let first = -1, last = -1;
+          for (next.lastIndex = head.lastIndex; next.lastIndex < s.length;) {
+            const at0 = next.lastIndex, l = next.exec(s);
+            if (!l[2]) continue;
+            if (l[1].length <= own) break;
+            if (first < 0) first = at0 + l[1].length;
+            last = at0 + l[1].length + l[2].length;
+          }
+          if (first >= 0) add(first, last, () => this.hide(s.slice(first, last), m[1], [...at, m[1]]), 2);
+          return;
+        }
+      }
       if (q) {
         for (e = s.indexOf(q, from); e > 0 && q.length === 1 && s[e - 1] === '\\' && s[e - 2] !== '\\'; ) e = s.indexOf(q, e + 1);
         if (e < 0) { e = s.indexOf('\n', from); if (e < 0) e = s.length; }
       } else {
         if (/[{[]/.test(s[from] || '')) return;
-        const rest = s.slice(from, from + 8000).match(/^[^\r\n]*/)[0], start = s.slice(s.lastIndexOf('\n', a) + 1, a);
+        const rest = s.slice(from, from + 8000).match(/^[^\r\n]*/)[0], near = s.slice(Math.max(0, a - 80), a), br = near.lastIndexOf('\n'), start = br < 0 && a > 80 ? '-' : near.slice(br + 1); // never look back along a whole long line
         // At the start of a line (.env, YAML) the value may hold spaces and punctuation; elsewhere it ends at the first one.
         const whole = /^\s*(?:export\s+|set\s+|- )?$/i.test(start) && !m[2] && !/[\s&;,][\w.-]+=/.test(rest);
         e = from + (whole ? rest.trimEnd().length : rest.match(/^(?:Bearer|Basic|Token)\s+[^\s,;&"'<>]+|^[^\s,;&"'`<>)\]}\\]*/i)[0].length);
@@ -2513,7 +2549,7 @@ class Redactor {
     return out + s.slice(end);
   }
   async clean(s, at, depth) {
-    if (depth > DEEP * 2) return s;
+    if (depth > DEEP * 2) return this.hide(s, 'deeply nested data', at); // too many layers to look through, so none of it is kept
     const t = s.trim();
     if (/^[{["]/.test(t)) { try { JSON.parse(t); const i = s.indexOf(t); return s.slice(0, i) + await this.json(t, at, depth, depth ? null : i) + s.slice(i + t.length); } catch { /* not JSON */ } }
     // Base64 broken over several lines
@@ -2538,10 +2574,14 @@ async function redact(input, opts = {}) {
   }
   if (value === null) throw new Error('This file holds a secret and cannot be rebuilt without it. Do not share it.');
   if (typeof value === 'string') for (const [a, v] of r.seen(value).reverse()) value = value.slice(0, a) + r.names.get(v) + value.slice(a + v.length);
-  const found = [...r.found.values()].map((f) => ({ ...f, paths: [...f.paths] })), unchecked = [...r.unchecked.values()], notes = [];
+  // The names of keys, cookies and parameters can be secrets themselves, so the report is masked like the text.
+  const mask = (s) => { s = String(s); if (r.names.has(s)) return r.names.get(s); for (const [a, v] of r.seen(s).reverse()) s = s.slice(0, a) + r.names.get(v) + s.slice(a + v.length); return s; };
+  const found = [...r.found.values()].map((f) => ({ ...f, where: mask(f.where), paths: [...f.paths].map(mask) })), unchecked = [...r.unchecked.values()].map((u) => ({ ...u, where: mask(u.where) })), notes = [];
   if (found.some((f) => f.what === 'signature')) notes.push('Tokens lost their signature, so nobody can use them. Their claims can still be read.');
   if (unchecked.length) notes.push(`${plural(unchecked.length, 'value')} could not be identified and ${unchecked.length === 1 ? 'was' : 'were'} left as is. Check ${unchecked.length === 1 ? 'it' : 'them'} before you share this.`);
-  return { value, found, unchecked, notes };
+  const result = { value, found, unchecked, notes };
+  // For scan(): replaces the values masked here in any other text. Not enumerable, so it stays out of the JSON output.
+  return Object.defineProperties(result, { secrets: { value: [...r.names.keys()] }, mask: { value: mask } });
 }
 
 // Lists what a whole log or HAR file holds: exposed secrets, tokens and their state, IDs, addresses and the time it covers.
@@ -2584,11 +2624,14 @@ async function scan(text, opts = {}) {
   const spots = (list) => [...new Set(list)].sort((a, b) => a - b);
 
   const safe = await redact(text, { personal: opts.personal, tick: opts.tick }), attention = [];
+  // Nothing listed may hold a secret: not a path, not a claim, not an ID that is also somebody's password.
+  const mask = safe.mask, shown = har && harRequests(safe.value), buried = new Set();
+  for (const [kind, re] of FIND) if (/^(UUID|Trace ID|IP address)$/.test(kind)) for (const v of safe.secrets) for (const m of v.matchAll(re)) buried.add(m[0]);
   const inHar = (path) => { const m = path.match(/^\$\.log\.entries\[(\d+)\]/); return m ? +m[1] + 1 : null; };
   for (const f of safe.found) {
     const at = spots(har ? f.paths.map(inHar).filter(Boolean) : f.positions.map(lineOf));
     if (f.what === 'signature') continue; // tokens are listed below, with their state
-    attention.push({ level: 'secret', what: f.what, name: f.name, detail: har ? f.where.replace(/^\$\.log\.entries\[\d+\]\.?/, '') : f.where === f.what ? '' : f.where, count: f.count, at });
+    attention.push({ level: 'secret', what: f.what, name: f.name, detail: mask(har ? f.where.replace(/^\$\.log\.entries\[\d+\]\.?/, '') : f.where === f.what ? '' : f.where), count: f.count, at });
   }
 
   const opened = new Map(), tokens = new Map(), ids = new Map(), secret = secretsAnywhere(); let first = Infinity, last = -Infinity, unopened = 0;
@@ -2630,13 +2673,15 @@ async function scan(text, opts = {}) {
       }
     }
   }
-  const list = [...tokens.values()].map(({ key, ...x }) => ({ ...x, at: spots(x.at) }));
+  const list = [...tokens.values()].map(({ key, ...x }) => ({ ...x, summary: mask(x.summary), path: mask(x.path), who: x.who && mask(x.who), issues: x.issues.map(mask), at: spots(x.at) }));
+  // A signed token that has not expired still works for whoever reads the file.
+  for (const x of list) if (x.kind === 'jwt' && !x.issues.some((w) => /^Expired|unsigned|not signed/i.test(w))) attention.push({ level: 'secret', what: `${x.label}, not expired`, detail: [x.who, x.path && `inside ${x.path}`].filter(Boolean).join(' '), count: x.count, at: x.at });
   return {
     kind: har ? 'har' : 'text', size: har ? har.length : starts.length - (text.endsWith('\n') ? 1 : 0), unit: har ? 'request' : 'line',
-    requests: har?.map(({ text: _, ...r }) => r),
+    requests: shown?.map(({ text: _, ...r }) => ({ ...r, method: mask(r.method), where: mask(r.where), at: r.at && mask(r.at) })),
     attention: [...attention, ...list.flatMap((x) => x.issues.map((w) => ({ level: 'problem', what: x.label, detail: [x.who, w].filter(Boolean).join(': '), count: x.count, at: x.at })))],
     tokens: list, unopened, unchecked: safe.unchecked.length,
-    ids: [...ids].map(([kind, g]) => { const all = [...g.values()].sort((a, b) => b.count - a.count); return { kind, distinct: all.length, total: all.reduce((n, x) => n + x.count, 0), top: all.slice(0, 5).map((x) => ({ ...x, at: spots(x.at) })) }; }),
+    ids: [...ids].flatMap(([kind, g]) => { const all = [...g.values()].filter((x) => !buried.has(x.value) && mask(x.value) === x.value).sort((a, b) => b.count - a.count); return !all.length ? [] : { kind, distinct: all.length, total: all.reduce((n, x) => n + x.count, 0), top: all.slice(0, 5).map((x) => ({ ...x, at: spots(x.at) })) }; }),
     times: last >= first ? { first: new Date(first).toISOString(), last: new Date(last).toISOString() } : null,
   };
 }
@@ -2948,7 +2993,11 @@ const SAMPLES = [
   ['Certificate', () => "-----BEGIN CERTIFICATE-----\nMIIBvDCCAWOgAwIBAgIUPgXvvyZCTJ+gZk2ctfJvjBfRulswCgYIKoZIzj0EAwIw\nLTEVMBMGA1UEAwwMZXhhbXBsZS50ZXN0MRQwEgYDVQQKDAtVbndyYXAgRGVtbzAe\nFw0yNjEyMjIwOTQwNDVaFw0yOTAzMjYwOTQwNDVaMC0xFTATBgNVBAMMDGV4YW1w\nbGUudGVzdDEUMBIGA1UECgwLVW53cmFwIERlbW8wWTATBgcqhkjOPQIBBggqhkjO\nPQMBBwNCAAQB6i3u040qlIlWgWbHSSID8+x7AcRvL/7rQE8ccoYP+GT7DtGI+s0M\nOC06JhCgK5iSD9xepHBQVTWtO/La+BMxo2EwXzAdBgNVHQ4EFgQUIib0FdyODgXC\nTwBoX9A6kOCuN1cwDwYDVR0TAQH/BAUwAwEB/zAtBgNVHREEJjAkggxleGFtcGxl\nLnRlc3SCDiouZXhhbXBsZS50ZXN0hwR/AAABMAoGCCqGSM49BAMCA0cAMEQCIDSl\nUtOoyEC0FYn8KVHiG8yyZF69btkdlx8Dr6gvt+YjAiA++X3T4J5+cpF4tMSvnJ3G\n4k4TPdwx80t0gP0DKZ/SUQ==\n-----END CERTIFICATE-----\n"],
   ['Log line', () => `${new Date((now - 5400) * 1000).toISOString()} WARN refresh failed ip=10.0.0.12 req=f47ac10b-58cc-4372-a567-0e02b2c3d479 token=${sampleJwt}`],
   ['curl command', () => `curl -X POST 'https://api.example.test/v1/orders?limit=10' \\\n  -H 'Authorization: Bearer ${sampleJwt}' \\\n  -H 'Content-Type: application/json' \\\n  -d '{"sku":"A-118","ship_after":"2027-01-04T09:00:00Z"}'`],
-  ['Protobuf with a schema', () => { $('protos').value = 'syntax = "proto3";\nmessage Order { string id = 1; Status status = 2; repeated string skus = 3; }\nenum Status { NEW = 0; PAID = 1; }'; $('save-formats').onclick(); return 'CglvcmRfODgxMjMQARoFQS0xMTgaBUItMjA3'; }],
+  ['Protobuf with a schema', () => { // used for now only, so an example never overwrites a schema you saved
+    const sample = 'syntax = "proto3";\nmessage Order { string id = 1; Status status = 2; repeated string skus = 3; }\nenum Status { NEW = 0; PAID = 1; }';
+    try { setSchemas([$('protos').value, sample]); } catch { setSchemas(sample); }
+    if (!$('protos').value.trim()) $('protos').value = sample;
+    return 'CglvcmRfODgxMjMQARoFQS0xMTgaBUItMjA3'; }],
   ['Cron line', () => '30 9 * * 1-5'],
   ['Hidden characters', () => 'pay\u200bpal.example.test'],
   ['SAML request', async () => `https://idp.example.test/sso?SAMLRequest=${encodeURIComponent(bytesToB64(await deflate(enc('<samlp:AuthnRequest xmlns:samlp="urn:oasis:names:tc:SAML:2.0:protocol" xmlns:saml="urn:oasis:names:tc:SAML:2.0:assertion" ID="_8e8dc5f69a98cc4c" Version="2.0" IssueInstant="' + new Date((now - 120) * 1000).toISOString() + '" Destination="https://idp.example.test/sso" AssertionConsumerServiceURL="https://app.example.test/acs"><saml:Issuer>https://app.example.test</saml:Issuer></samlp:AuthnRequest>'), 'deflate-raw')))}`],

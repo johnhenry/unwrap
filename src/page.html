@@ -486,7 +486,11 @@ const SAMPLES = [
   ['Certificate', () => /*CERT*/],
   ['Log line', () => `${new Date((now - 5400) * 1000).toISOString()} WARN refresh failed ip=10.0.0.12 req=f47ac10b-58cc-4372-a567-0e02b2c3d479 token=${sampleJwt}`],
   ['curl command', () => `curl -X POST 'https://api.example.test/v1/orders?limit=10' \\\n  -H 'Authorization: Bearer ${sampleJwt}' \\\n  -H 'Content-Type: application/json' \\\n  -d '{"sku":"A-118","ship_after":"2027-01-04T09:00:00Z"}'`],
-  ['Protobuf with a schema', () => { $('protos').value = 'syntax = "proto3";\nmessage Order { string id = 1; Status status = 2; repeated string skus = 3; }\nenum Status { NEW = 0; PAID = 1; }'; $('save-formats').onclick(); return 'CglvcmRfODgxMjMQARoFQS0xMTgaBUItMjA3'; }],
+  ['Protobuf with a schema', () => { // used for now only, so an example never overwrites a schema you saved
+    const sample = 'syntax = "proto3";\nmessage Order { string id = 1; Status status = 2; repeated string skus = 3; }\nenum Status { NEW = 0; PAID = 1; }';
+    try { setSchemas([$('protos').value, sample]); } catch { setSchemas(sample); }
+    if (!$('protos').value.trim()) $('protos').value = sample;
+    return 'CglvcmRfODgxMjMQARoFQS0xMTgaBUItMjA3'; }],
   ['Cron line', () => '30 9 * * 1-5'],
   ['Hidden characters', () => 'pay\u200bpal.example.test'],
   ['SAML request', async () => `https://idp.example.test/sso?SAMLRequest=${encodeURIComponent(bytesToB64(await deflate(enc('<samlp:AuthnRequest xmlns:samlp="urn:oasis:names:tc:SAML:2.0:protocol" xmlns:saml="urn:oasis:names:tc:SAML:2.0:assertion" ID="_8e8dc5f69a98cc4c" Version="2.0" IssueInstant="' + new Date((now - 120) * 1000).toISOString() + '" Destination="https://idp.example.test/sso" AssertionConsumerServiceURL="https://app.example.test/acs"><saml:Issuer>https://app.example.test</saml:Issuer></samlp:AuthnRequest>'), 'deflate-raw')))}`],

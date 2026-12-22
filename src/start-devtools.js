@@ -1,6 +1,7 @@
 // Runs in the DevTools panel. Requests stay in this panel's memory and go when it closes or the page moves on.
 const api = chrome.devtools, seen = [];
-let picked = null, side = 'request';
+let picked = null, side = 'request', turn = 0; // bodies arrive late, so only the newest choice may fill the box
+input.addEventListener('input', () => turn++);
 const pairs = (list) => (list || []).filter((h) => h.name[0] !== ':').map((h) => `${h.name}: ${h.value}`).join('\n');
 const unpack = (body, encoding) => { if (encoding !== 'base64' || !body) return body || ''; const t = tryText(b64ToBytes(body) || new Uint8Array()); return t ?? body; };
 const body = (e) => new Promise((ok) => { try { e.getContent((text, encoding) => ok(unpack(text, encoding))); } catch { ok(''); } });
@@ -13,11 +14,12 @@ const sides = el('div', 'row modes', ...['request', 'response', 'address'].map((
 sides.setAttribute('role', 'group'); sides.setAttribute('aria-label', 'Part of the request'); sides.hidden = true; input.before(sides);
 async function open() {
   const e = picked; if (!e) return;
+  const mine = ++turn;
   sides.hidden = false; for (const b of sides.children) b.setAttribute('aria-pressed', String(b.dataset.side === side));
   for (const { e: x, row } of seen) row.firstChild.setAttribute('aria-pressed', String(x === e));
   if (mode === 'scan') setMode('decode');
   const text = side === 'address' ? e.request.url : await message(e, side);
-  if (picked === e) load(text);
+  if (mine === turn) load(text);
 }
 const wanted = (e) => e.request.url.toLowerCase().includes($('filter').value.trim().toLowerCase());
 function add(e) {
@@ -27,13 +29,14 @@ function add(e) {
   const row = el('li', '', b); row.hidden = !wanted(e); seen.push({ e, row }); $('list').append(row);
   if (seen.length > 2000) seen.shift().row.remove();
 }
-function forget() { seen.length = 0; picked = null; $('list').replaceChildren(); sides.hidden = true; setMode('decode'); load(''); }
+function forget() { turn++; seen.length = 0; picked = null; $('list').replaceChildren(); sides.hidden = true; setMode('decode'); load(''); }
 $('forget').onclick = forget;
 $('filter').oninput = () => { for (const { e, row } of seen) row.hidden = !wanted(e); };
 $('scan-all').onclick = async () => {
-  picked = null; sides.hidden = true; for (const { row } of seen) row.firstChild.setAttribute('aria-pressed', 'false');
+  const mine = ++turn; picked = null; sides.hidden = true; for (const { row } of seen) row.firstChild.setAttribute('aria-pressed', 'false');
   const entries = [];
   for (const { e } of seen.filter((x) => wanted(x.e))) entries.push({ startedDateTime: e.startedDateTime, request: { method: e.request.method, url: e.request.url, headers: e.request.headers, postData: e.request.postData }, response: { status: e.response.status, headers: e.response.headers, content: { text: (await body(e)).slice(0, 2e5) } } });
+  if (mine !== turn) return;
   setMode('scan'); clearTimeout(timer); fileBytes = null; sealed = null; input.value = ''; bigText = JSON.stringify({ log: { entries } }); fileName = 'requests.har'; input.placeholder = `${plural(entries.length, 'request')} checked`; show();
 };
 const theme = (t) => { document.documentElement.dataset.theme = t === 'dark' ? 'dark' : 'light'; };

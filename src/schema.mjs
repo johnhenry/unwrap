@@ -12,8 +12,8 @@ message Value { oneof kind { NullValue null_value = 1; double number_value = 2; 
 
 /** Parse .proto text into { messages: Map(name -> { name, fields: Map(number -> field) }), enums: Map(name -> Map(number -> name)) }. */
 export function parseProto(text, into = { messages: new Map(), enums: new Map() }) {
-  const src = text.replace(/"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|\/\/[^\n]*|\/\*[\s\S]*?\*\//g, (m) => (m[0] === '/' ? m.replace(/[^\n]/g, ' ') : m));
-  const toks = [...src.matchAll(/"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|[A-Za-z_][\w.]*|\.[A-Za-z_][\w.]*|-?\d[\w.+-]*|[^\s\w]/g)].map((m) => ({ v: m[0], at: m.index }));
+  const src = text.replace(/"(?:\\.|[^"\\\n])*"?|'(?:\\.|[^'\\\n])*'?|\/\/[^\n]*|\/\*[\s\S]*?(?:\*\/|$)/g, (m) => (m[0] === '/' ? m.replace(/[^\n]/g, ' ') : m));
+  const toks = [...src.matchAll(/"(?:\\.|[^"\\\n])*"?|'(?:\\.|[^'\\\n])*'?|[A-Za-z_][\w.]*|\.[A-Za-z_][\w.]*|-?\d[\w.+-]*|[^\s\w]/g)].map((m) => ({ v: m[0], at: m.index }));
   let i = 0, pkg = '';
   const fail = (why) => { const at = toks[Math.min(i, toks.length - 1)]?.at ?? 0; throw new Error(`Line ${src.slice(0, at).split('\n').length} of the .proto file: ${why}`); };
   const peek = () => toks[i]?.v, next = () => { if (i >= toks.length) { fail('it ends too early.'); } return toks[i++].v; };
@@ -27,14 +27,16 @@ export function parseProto(text, into = { messages: new Map(), enums: new Map() 
   };
   const message = (scope, given) => {
     const name = given || scope + next(), fields = new Map(); into.messages.set(name, { name, fields });
-    const body = () => {
+    if (name.split('.').length > 64) fail('messages are nested too deeply.');
+    const body = (depth = 0) => {
+      if (depth > 64) fail('oneof blocks are nested too deeply.');
       want('{');
       while (peek() !== '}') {
         const v = peek();
         if (v === ';') { i++; continue; }
         if (v === 'message' && toks[i + 2]?.v === '{') { i++; message(`${name}.`); continue; }
         if (v === 'enum' && toks[i + 2]?.v === '{') { i++; enumeration(`${name}.`); continue; }
-        if (v === 'oneof' && toks[i + 2]?.v === '{') { i += 2; body(); continue; }
+        if (v === 'oneof' && toks[i + 2]?.v === '{') { i += 2; body(depth + 1); continue; }
         if (/^(option|reserved|extensions|extend)$/.test(v) && toks[i + 1]?.v !== '=') { statement(); continue; }
         const f = { scope: name };
         if (/^(repeated|optional|required)$/.test(v)) { i++; f.repeated = v === 'repeated'; }
@@ -106,7 +108,7 @@ export function decodeWith(sc, name, b, depth = 0) {
       const entry = { messages: new Map(sc.messages).set('*entry', { fields: new Map([[1, { name: 'key', type: f.key, scope: f.scope }], [2, { name: 'value', type: f.type, scope: f.scope }]]) }), enums: sc.enums };
       const r = decodeWith(entry, '*entry', take(Number(varint())), depth + 1), m = out.get(f.name) || [];
       if (r.unknown) throw new Error('entry');
-      m.push([String(r.value.key ?? ''), r.value.value ?? null]); out.set(f.name, m); m.map = true; continue;
+      m.push([String(r.value.key ?? (f.key === 'string' ? '' : f.key === 'bool' ? false : 0)), r.value.value ?? null]); out.set(f.name, m); m.map = true; continue;
     }
     if (wire === 2 && needs !== 2 && f.repeated) { const end = Number(varint()) + o; if (end > b.length) throw new Error('short'); const list = out.get(f.name) || []; while (o < end) list.push(one()); if (o !== end) throw new Error('packed'); out.set(f.name, list); continue; }
     if (wire !== needs) throw new Error('wire');

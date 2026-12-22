@@ -39,7 +39,7 @@ Add `--personal` to mask email, IPv4 and card numbers too, and `--strict` to mas
 
 ### Whole files
 
-`unwrap scan` never prints a secret, only its kind and the line or request it is on. It exits with 1 when something needs attention.
+`unwrap scan` never prints a secret, only its kind and the line or request it is on. A signed token that has not expired counts as a secret. It exits with 1 when something needs attention.
 
 An edited token comes back unsigned unless you give its key with `--key-file` or `UNWRAP_KEY`. Exit codes: 0 fine; 1 values differ, a check failed or nothing was found; 2 wrong usage.
 

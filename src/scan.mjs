@@ -40,11 +40,14 @@ export async function scan(text, opts = {}) {
   const spots = (list) => [...new Set(list)].sort((a, b) => a - b);
 
   const safe = await redact(text, { personal: opts.personal, tick: opts.tick }), attention = [];
+  // Nothing listed may hold a secret: not a path, not a claim, not an ID that is also somebody's password.
+  const mask = safe.mask, shown = har && harRequests(safe.value), buried = new Set();
+  for (const [kind, re] of FIND) if (/^(UUID|Trace ID|IP address)$/.test(kind)) for (const v of safe.secrets) for (const m of v.matchAll(re)) buried.add(m[0]);
   const inHar = (path) => { const m = path.match(/^\$\.log\.entries\[(\d+)\]/); return m ? +m[1] + 1 : null; };
   for (const f of safe.found) {
     const at = spots(har ? f.paths.map(inHar).filter(Boolean) : f.positions.map(lineOf));
     if (f.what === 'signature') continue; // tokens are listed below, with their state
-    attention.push({ level: 'secret', what: f.what, name: f.name, detail: har ? f.where.replace(/^\$\.log\.entries\[\d+\]\.?/, '') : f.where === f.what ? '' : f.where, count: f.count, at });
+    attention.push({ level: 'secret', what: f.what, name: f.name, detail: mask(har ? f.where.replace(/^\$\.log\.entries\[\d+\]\.?/, '') : f.where === f.what ? '' : f.where), count: f.count, at });
   }
 
   const opened = new Map(), tokens = new Map(), ids = new Map(), secret = secretsAnywhere(); let first = Infinity, last = -Infinity, unopened = 0;
@@ -86,13 +89,15 @@ export async function scan(text, opts = {}) {
       }
     }
   }
-  const list = [...tokens.values()].map(({ key, ...x }) => ({ ...x, at: spots(x.at) }));
+  const list = [...tokens.values()].map(({ key, ...x }) => ({ ...x, summary: mask(x.summary), path: mask(x.path), who: x.who && mask(x.who), issues: x.issues.map(mask), at: spots(x.at) }));
+  // A signed token that has not expired still works for whoever reads the file.
+  for (const x of list) if (x.kind === 'jwt' && !x.issues.some((w) => /^Expired|unsigned|not signed/i.test(w))) attention.push({ level: 'secret', what: `${x.label}, not expired`, detail: [x.who, x.path && `inside ${x.path}`].filter(Boolean).join(' '), count: x.count, at: x.at });
   return {
     kind: har ? 'har' : 'text', size: har ? har.length : starts.length - (text.endsWith('\n') ? 1 : 0), unit: har ? 'request' : 'line',
-    requests: har?.map(({ text: _, ...r }) => r),
+    requests: shown?.map(({ text: _, ...r }) => ({ ...r, method: mask(r.method), where: mask(r.where), at: r.at && mask(r.at) })),
     attention: [...attention, ...list.flatMap((x) => x.issues.map((w) => ({ level: 'problem', what: x.label, detail: [x.who, w].filter(Boolean).join(': '), count: x.count, at: x.at })))],
     tokens: list, unopened, unchecked: safe.unchecked.length,
-    ids: [...ids].map(([kind, g]) => { const all = [...g.values()].sort((a, b) => b.count - a.count); return { kind, distinct: all.length, total: all.reduce((n, x) => n + x.count, 0), top: all.slice(0, 5).map((x) => ({ ...x, at: spots(x.at) })) }; }),
+    ids: [...ids].flatMap(([kind, g]) => { const all = [...g.values()].filter((x) => !buried.has(x.value) && mask(x.value) === x.value).sort((a, b) => b.count - a.count); return !all.length ? [] : { kind, distinct: all.length, total: all.reduce((n, x) => n + x.count, 0), top: all.slice(0, 5).map((x) => ({ ...x, at: spots(x.at) })) }; }),
     times: last >= first ? { first: new Date(first).toISOString(), last: new Date(last).toISOString() } : null,
   };
 }
