@@ -35,7 +35,7 @@ unwrap --proto order.proto --message Order "$PAYLOAD"        # protobuf with its
 
 Add `--personal` to mask email, IPv4 and card numbers too, and `--strict` to mask long values that could not be identified.
 
-**It cannot recognise every secret.** It finds secrets in a known format, or beside a name such as `password` or `token`. Read the result before you share it.
+**It cannot recognise every secret.** It finds secrets in a known format, or beside a name such as `password` or `token`, including in tables, on the next line and in commands such as `mysql -p`. An ordinary word after `passwd`, or on the line below a name without a colon, is left alone. Read the result before you share it.
 
 ### Whole files
 

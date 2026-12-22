@@ -54,3 +54,28 @@ test('a map entry with a default key keeps it', async () => {
   assert.deepEqual(decodeWith(sc, 'M', Uint8Array.from([10, 3, 18, 1, 97])).value, { m: { 0: 'a' } });
   setSchemas([]);
 });
+test('names and secrets in tables, on separate lines and in commands', async () => {
+  const doc = Buffer.from(`bob:${PW}`).toString('base64');
+  for (const s of [
+    `mysql -h db -u root -p${PW} shop`, `mysqldump --single-transaction -p'${PW}' shop > x.sql`, `sshpass -p ${PW} ssh bob@h`, `docker login -u bob -p ${PW} r.example.test`, `redis-cli -h h -a ${PW} ping`,
+    `password\t${PW}`, `password | ${PW}`, `| **Password** | \`${PW}\` |`, `user | password\n-----+------\nbob | ${PW}\nann | x`, `+------+\n| user | password |\n+------+----+\n| bob | ${PW} |\n+---+`,
+    `id\tuser\tAPI Key\n1\tbob\t\n2\tann\t${PW}`, `user,password\nbob,"${PW}"\n`, `user;password;note\nbob;"${PW};";x`, `password,${PW}`, `db | password | ${PW}`,
+    `Password\n${PW}\nUsername\nbob`, `API key:\r\n\r\n${PW}\r\n`, `Password\nToken\n${PW}`, `passwd ${PW}`, `the password is ${PW}, thanks`, `enable secret 5 ${PW}`,
+    `{"auth":{"value":"${PW}"}}`, `{"password":{"v":"${PW}"}}`, `{"password":{"S":"${PW}"}}`, `{"auths":{"r.example.test":{"auth":"${doc}"}}}`, `_auth=${doc}`,
+    `x${GH}`, `my_${GH}_old`, `function f(password: string = "${PW}") {}`, `password: str = '${PW}'`, `${JSON.stringify(`a\tb\npassword\t${PW}`)}`,
+  ]) { const r = await redact(s); assert.ok(![PW, GH, doc].some((x) => r.value.includes(x)), `leaked: ${r.value}`); assert.equal((await redact(r.value)).value, r.value); }
+});
+test('ordinary code, tables and commands stay as they were', async () => {
+  for (const s of [
+    'password: string', 'function f(password: string, token?: string | null): void {}', 'type A = { password: string; token: Option<String> };', 'password = req.body.password', 'token: process.env.API_TOKEN,',
+    'git push -u origin:main', 'git push -u origin main', 'docker run -u node:node x', 'mysql -u root -p shop', 'mysql -P3306 -h db',
+    'cat password | base64', 'password | username | email', 'Password\nUsername\nEmail', 'Forgot password\nSign in', 'reset the password today', 'token sha256', 'type T = token | secret', 'username, password, and email\nIf so, then, go',
+    '| Name | Description |\n|---|---|\n| password | The password for your account |', '| Task | Note |\n|---|---|\n| auth header | Gateway auth token |\n| cache header | Cache time |', '**Token management** - x', '| Token | Use |\n|---|---|\n| hoverColor | links |', '| Wrong secret key | Verify the secret |', '{"auth":{"type":"basic"}}', '{"auth":"required"}',
+  ]) assert.equal((await redact(s)).value, s);
+});
+test('a wide table is not read over and over', async () => {
+  const t = process.cpuUsage(), big = Array.from({ length: 4000 }, (_, i) => `bob${i}\tpw-${i}-Zebra\tnote ${i}`).join('\n');
+  const r = await redact(`user\tpassword\tnote\n${big}`); assert.ok(!r.value.includes('-Zebra')); assert.match(r.value, /bob7\tREDACTED-PASSWORD-8\tnote 7/);
+  for (const s of ['password | '.repeat(2e4), 'password\n'.repeat(2e4), 'password '.repeat(2e4), 'mysql '.repeat(2e4) + '-p', '"password",'.repeat(2e4)]) await redact(s);
+  const used = process.cpuUsage(t), ms = (used.user + used.system) / 1000; assert.ok(ms < 20000, `${ms} ms of processor time`);
+});

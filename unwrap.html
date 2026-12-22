@@ -2329,6 +2329,8 @@ async function verifyHash(data, expected) {
 // When a layer holds a secret and cannot be rebuilt, the whole layer is masked.
 
 const DEEP = 9, ANY_SECRET = secretsAnywhere();
+// Prefixes so distinctive that the token counts even when other letters touch it.
+const RUN_IN = /gh[porsu]_[A-Za-z0-9]{36,}|github_pat_[A-Za-z0-9_]{40,}|sk-ant-[\w-]{20,}|glpat-[\w-]{20,}|[sr]k_(?:live|test)_[A-Za-z0-9]{16,}|xox[baprs]-[\w-]{10,}/g;
 const PLACEHOLDER = /^REDACTED-[A-Z0-9-]+-\d+$/;
 const snake = (k) => k.replace(/([a-z0-9])([A-Z])/g, '$1_$2').toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|[_\d]+$/g, '');
 const SENSITIVE = /(password|passwd|passphrase|passcode|secret|token|api_?key|sessid|sessionid|credentials?)$|(^|_)(pwd|jwt|pat|(secret|access|private|signing|encryption|master|account|shared|auth|license|subscription|service|admin|webhook|storage)_?key|authorization|cookie|session|session_id|sid|otp|totp|pin|cvv|cvc|csrf|xsrf|saml_?response|saml_?assertion|refresh|mnemonic|seed_phrase|secret_key_base)$|_pass$/;
@@ -2337,7 +2339,33 @@ const GROUP = /(^|_)(secrets|passwords|credentials|tokens|cookies|api_?keys)$/;
 const seenNames = new Map(); // the same few names come up on every line
 function isSensitive(key) { let v = seenNames.get(key); if (v === undefined) { v = SENSITIVE.test(snake(key)); if (seenNames.size > 5000) seenNames.clear(); seenNames.set(key, v); } return v; }
 // Values that follow a sensitive name without being a secret: words from messages, and references to a variable.
-const NOT_SECRET = /^(|true|false|null|nil|none|undefined|yes|no|on|off|is|was|has|not|must|the|a|an|and|or|for|expired|invalid|missing|required|empty|unknown|revoked|valid|ok|failed|bearer|basic|\*+|•+|x{3,}|\[?redacted\]?|\[?filtered\]?|\$\{[\w.:-]+\}|\$[A-Z_][A-Z0-9_]*|\{\{.*\}\}|<[\w -]+>|%[A-Z_]+%)$/i;
+const NOT_SECRET = /^(|true|false|null|nil|none|undefined|yes|no|on|off|is|was|has|not|must|the|a|an|and|or|for|expired|invalid|missing|required|empty|unknown|revoked|valid|ok|failed|bearer|basic|\*+|•+|x{3,}|\[?redacted\]?|\[?filtered\]?|\$\{[\w.:-]+\}|\$[A-Z_][A-Z0-9_]*|\{\{.*\}\}|<[\w -]+>|%[A-Z_]+%|-+|n\/a)$/i;
+// A type where a value could be, as in "password: string" or "token: Optional[str]".
+const TYPE = String.raw`(?:&?(?:string|str|number|int|integer|float|bool|boolean|text|bytes|any|object|unknown|uuid|buffer|SecretStr)(?:\[\]|!)?|(?:Option|Optional|Promise|Maybe)[<[](?:string|str|number)[>\]])`;
+const IS_TYPE = new RegExp(String.raw`${TYPE}(?:\s*\|\s*(?:${TYPE}|null|undefined|None))*`, 'iy');
+/** Code that reads a secret from somewhere else, such as req.body.password. */
+const isReference = (v) => /^(?:await\s+)?(?:req|request|process\.env|import\.meta\.env|os\.environ|this|self|config|args|options|opts|props|state|params|body|ctx|event|user|env|settings)(?:\.[A-Za-z_$][\w$]*)+[;,]?$/.test(v) && isSensitive(v.replace(/[;,]$/, '').split('.').at(-1));
+/** Whether a word looks made up instead of ordinary, for places where the name beside it proves little. */
+const looks = (v) => v.length >= 6 && !/^(?:sha|md|base|utf|rfc|aes|rsa|oauth|http|hs|rs|es)-?\d/i.test(v) && !/^\d{4}-\d\d-\d\d/.test(v) && !/:\/\/|^[\w.-]+=[^=]/.test(v) && ((/[A-Za-z]/.test(v) && /[\d!@#$%^&*+]/.test(v)) || /[a-z][A-Z].*[a-z][A-Z]/.test(v) || v.length >= 24);
+// Column titles and field names, which are not values themselves.
+const LABEL = /^(?:id|name|(?:user|first|last|full)?[ _]?name|user|login|account|e-?mail|type|value|description|role|status|created|updated|expires|expiry|notes?|comments?|url|host|port|field|key|required|optional|default|example|parameter|team|service|environment|env|string|number|boolean|integer|text)$/i;
+/** A table cell or a line that can be a name: short, few words, no code. */
+const isName = (c) => c.length <= 40 && /^[A-Za-z][\w .-]*$/.test(c) && c.split(/\s+/).length < 5 && !/^(?:add|cannot|change|check|copy|create|expired|forgot|generate|get|hide|invalid|missing|no|reset|revoke|rotate|set|setup|show|use|verify|wrong)\s/i.test(c) && !PLACEHOLDER.test(c) && isSensitive(c);
+// Passwords and codes can be any word. Tokens and keys are never plain words, but "token" and "session" often title a column of them.
+const ANY_WORD = /pass|pwd|secret|pin|otp|cv[vc]|mnemonic|seed|cred/i;
+const NAME_IN = /pass|pwd|secret|token|key|cred|jwt|pat|sess|sid|cookie|otp|pin|cv[vc]|c?x?srf|refresh|mnemonic|seed|auth/i;
+const RULE = /^[\s+|│:=─┼-]+$/; // the line under a table's titles
+/** Cells of one line as [start, end], without the spaces, quotes and emphasis around them. */
+function cells(line, base, d) {
+  const out = [], put = (a, b) => {
+    while (a < b && /\s/.test(line[a])) a++; while (b > a && /\s/.test(line[b - 1])) b--;
+    for (const q of ['**', '`', '"', "'"]) if (b - a > 2 * q.length && line.startsWith(q, a) && line.endsWith(q, b)) { a += q.length; b -= q.length; }
+    out.push([base + a, base + b]);
+  };
+  let a = 0, quoted = false;
+  for (let i = 0; i < line.length; i++) { const c = line[i]; if (c === '"' && (d === ',' || d === ';') && (quoted || i === a)) quoted = !quoted; else if (c === d && !quoted) { put(a, i); a = i + 1; } }
+  put(a, line.length); return out;
+}
 
 /** Parse JSON text into spans, so one value can be replaced without touching any other byte. */
 function jsonAst(s) {
@@ -2536,7 +2564,7 @@ class Redactor {
     const mark = (n) => { if (base !== null) this.pos = base + n.a; };
     const walk = async (n, path, key, force) => {
       const here = [...at, path];
-      if (n.t === 'str') { mark(n); put(n, force ? NOT_SECRET.test(n.v) ? n.v : await this.named(n.v, key || 'secret', here) : key && isSensitive(key) ? await this.named(n.v, key, here) : await this.clean(n.v, here, depth + 1)); return; }
+      if (n.t === 'str') { mark(n); put(n, force ? NOT_SECRET.test(n.v) ? n.v : await this.named(n.v, key || 'secret', here) : key && (isSensitive(key) || snake(key) === 'auth' && looks(n.v)) ? await this.named(n.v, key, here) : await this.clean(n.v, here, depth + 1)); return; }
       if (n.t === 'lit') { if (key && (force || isSensitive(key)) && /^-?\d{4,}/.test(n.v)) { mark(n); edits.push([n.a, n.b, JSON.stringify(this.hide(n.v, key, here))]); } return; }
       if (n.t === 'arr') { for (const [i, x] of n.kids.entries()) await walk(x.v, `${path}[${i}]`, key, force); return; }
       const get = (k) => n.kids.find((x) => x.k.v === k)?.v;
@@ -2546,7 +2574,7 @@ class Redactor {
         mark(k); put(k, await this.sweep(name, [...at, path], depth + 1));
         if (jwk && /^(d|p|q|dp|dq|qi|k)$/.test(name) && v.t === 'str') { mark(v); put(v, this.hide(v.v, 'private key', [...at, p])); continue; }
         // { "name": "Cookie", "value": "…" }, as HAR files and many settings files write it
-        if (key && v.t === 'str' && /^(value|val)$/i.test(name) && isSensitive(key)) { await walk(v, p, key, force); continue; } // "password": { "value": "…" }
+        if (key && v.t === 'str' && /^(value|val|v|s|text|#text|\$t|_|content|data|raw|plain|plaintext|string|current|default)$/i.test(name) && (isSensitive(key) || /^auth$/i.test(snake(key)))) { await walk(v, p, key, force); continue; } // "password": { "value": "…" }
         if (label !== undefined && /^value$/i.test(name) && v.t === 'str') { await walk(v, p, force ? 'cookie value' : label, force && !/^(name|key)$/.test(name)); continue; }
         if (force && /^(name|key|domain|path|expires|sameSite|type|id)$/.test(name)) { await walk(v, p, null, false); continue; }
         await walk(v, p, name, force || ((v.t === 'obj' || v.t === 'arr') && GROUP.test(snake(name))));
@@ -2594,9 +2622,9 @@ class Redactor {
     if (this.dull.has(t) || UUID.test(t)) return t;
     if (this.unchecked.has(t)) { this.unchecked.get(t).count++; return t; }
     const hex = /^(0x)?[0-9a-f]+$/i.test(t), digits = t.replace(/^0x/i, '');
-    if (hex && digits.length % 2) return t;
+    if (hex && digits.length % 2) return this.sweep(t, at, depth + 1, ['blob']);
     const b = hex ? Uint8Array.from(digits.match(/../g), (x) => parseInt(x, 16)) : b64ToBytes(t);
-    if (!b) return t;
+    if (!b) return this.sweep(t, at, depth + 1, ['blob']);
     const here = [...at, hex ? 'hex' : 'base64'], c = await this.bytes(b, here, depth + 1);
     if (c === null) return this.hide(t, 'encoded data', here);
     if (c !== b) {
@@ -2646,8 +2674,15 @@ class Redactor {
     if (has('-----BEGIN ')) each(/-----BEGIN ([A-Z0-9 ]{0,40}PRIVATE KEY[A-Z ]{0,20})-----[\s\S]*?(?:-----END \1-----|$)/g, (m, a, b) => add(a, b, () => this.hide(m[0], 'private key', at), 1));
     if (colon) each(/(?<![\w-])((?:proxy-)?authorization|(?:set-)?cookie)(\s*:\s*)(?=[^\s"'\\])/gi, (m, a, b) => { const e = headerEnd(b, a), v = s.slice(b, e); if (v) add(a, e, async () => m[0] + (/cookie/i.test(m[1]) ? await this.cookies(v, [...at, m[1]], /^set/i.test(m[1])) : await this.auth(v, [...at, m[1]])), 2); });
     if (dash) each(/(?<=\s)(-b|--cookie)(\s+|=)(["'])([^"'\n]*=[^"'\n]*)\3/g, (m, a, b) => add(a, b, async () => m[1] + m[2] + m[3] + await this.cookies(m[4], [...at, 'Cookie']) + m[3], 2));
-    if (dash) each(/(?<=\s)(-u(?![a-z]+:\/\/)|-U|--user(?=[\s=])|--proxy-user)(\s*|=)(["']?)([^\s"':]+):([^\s"']+)\3/g, (m, a, b) => add(a, b, () => m[1] + m[2] + m[3] + m[4] + ':' + (NOT_SECRET.test(m[5]) || /^\/\//.test(m[5]) || /^\d+:\d+$/.test(`${m[4]}:${m[5]}`) ? m[5] : this.hide(m[5], 'password', [...at, m[1]])) + m[3], 2));
-    if (dash) each(/(?<![\w-])--?([A-Za-z][\w-]*)(\s+)(["']?)([^\s"'-][^\s"']*)\3/g, (m, a, b) => { if (isSensitive(m[1]) && !NOT_SECRET.test(m[4])) add(a, b, async () => m[0].slice(0, m[0].length - m[4].length - m[3].length) + await this.named(m[4], m[1], [...at, `--${m[1]}`]) + m[3], 2); });
+    if (dash) each(/(?<=\s)(-u(?![a-z]+:\/\/)|-U|--user(?=[\s=])|--proxy-user)(\s*|=)(["']?)([^\s"':]+):([^\s"']+)\3/g, (m, a, b) => {
+      const cmd = s.slice(Math.max(0, a - 200), a).split(/[\n;|&]/).at(-1); // for git and docker, -u means something else
+      if (m[1] === '-u' && /(?:^|\s)(?:git|docker|podman)\s/.test(cmd) && !/curl|wget|http/i.test(cmd)) return;
+      add(a, b, () => m[1] + m[2] + m[3] + m[4] + ':' + (NOT_SECRET.test(m[5]) || /^\/\//.test(m[5]) || /^\d+:\d+$/.test(`${m[4]}:${m[5]}`) ? m[5] : this.hide(m[5], 'password', [...at, m[1]])) + m[3], 2);
+    });
+    // Commands that take a password in a one-letter option
+    if (dash) for (const re of [/(?<![\w-])(?:mysql\w*|mariadb[\w-]*|sshpass)(?:\.exe)?(?=\s)[^\n;|&]{0,300}?\s-p(["']?)([^\s"']+)\1/g, /(?<![\w-])(?:sshpass|mongo\w*|(?:docker|podman|az|helm registry)\s+login)(?=\s)[^\n;|&]{0,300}?\s-p\s+(["']?)([^\s"'-][^\s"']*)\1/g, /(?<![\w-])redis-cli(?=\s)[^\n;|&]{0,300}?\s-a\s*(["']?)([^\s"']+)\1/g])
+      each(re, (m, a, b) => { const e = b - m[1].length; if (!NOT_SECRET.test(m[2]) && !PLACEHOLDER.test(m[2])) add(e - m[2].length, e, () => this.named(m[2], 'password', [...at, 'command']), 2); });
+    if (dash) each(/(?<![\w-])--?([A-Za-z][\w-]*)(\s+)(["']?)([^\s"'-][^\s"']*)\3/g, (m, a, b) => { if (isSensitive(m[1]) && !NOT_SECRET.test(m[4]) && !m[1].includes('REDACTED-')) add(a, b, async () => m[0].slice(0, m[0].length - m[4].length - m[3].length) + await this.named(m[4], m[1], [...at, `--${m[1]}`]) + m[3], 2); });
     // Other places a name and its value sit apart: CDATA, key="…" value="…", form-data parts, netrc and Dockerfiles.
     const apart = (name, value, a, where) => { if (value && isSensitive(name) && !NOT_SECRET.test(value.trim()) && !PLACEHOLDER.test(value)) add(a, a + value.length, () => this.named(value, name, [...at, where]), 2); };
     if (has('<![CDATA[')) each(/<((?:\w+:)?[A-Za-z][\w.-]{0,80})(?:\s[^<>]{0,200})?>\s*<!\[CDATA\[([\s\S]{0,4000}?)\]\]>/g, (m, a, b) => apart(m[1], m[2], b - 3 - m[2].length, `<${m[1]}>`));
@@ -2658,10 +2693,27 @@ class Redactor {
     if (has('form-data')) each(/form-data;[^\r\n]{0,100}?\bname="([^"\r\n]{1,80})"[^\r\n]{0,200}\r?\n(?:[\w-]{1,40}:[^\r\n]{0,200}\r?\n){0,4}\r?\n([^\r\n]+)/g, (m, a, b) => apart(m[1], m[2], b - m[2].length, m[1]));
     if (has('password')) each(/(?<![\w-])(?:machine\s+\S+|default)(?:\s+(?:login|account)\s+\S+)*\s+password\s+(\S+)/g, (m, a, b) => apart('password', m[1], b - m[1].length, 'netrc'));
     if (has('ENV') || has('ARG')) each(/^([ \t]*(?:ENV|ARG)[ \t]+([A-Za-z_]\w*)[ \t]+["']?)([^\s"'=]+)(?=["']?[ \t]*$)/gm, (m, a) => apart(m[2], m[3], a + m[1].length, m[2]));
+    this.tables(s, apart);
+    // A name on a line of its own with the value on the next, as copied from a form or a settings page
+    if (has('\n')) each(/^[ \t]*([A-Za-z][\w .-]{1,40}?)[ \t]*(:?)[ \t]*(?=(\r?\n(?:[ \t]*\r?\n)?[ \t]*)(\S{4,4000})[ \t]*\r?$)/gm, (m, a, b) => {
+      const v = m[4]; if (!isName(m[1]) || LABEL.test(v) || isName(v) || /:$|^[\w.-]+=[^=]|^[{[<(#]/.test(v)) return;
+      if (m[2] || looks(v)) apart(m[1], v, b + m[3].length, m[1]);
+    });
+    // "passwd x", "the password is x", and router settings such as "secret 5 x"
+    if (/pass|pwd|secret|token|api.?key/i.test(s)) each(/(?<![\w.$/-])(password|passwd|passphrase|passcode|pwd|secret|token|api[ _-]?key)(?:[ \t]+(?:is|was))?[ \t]+(?:\d[ \t]+)?(["'`]?)([^\s"'`,;<>()|]{6,200})/gi, (m, a, b) => {
+      const v = m[3].replace(/[.:?*_]+$/, ''); if (looks(v) && !/^[/~]|^--?[a-z]|^v[1-4]\.(?:local|public)\.|^eyJ/.test(v)) apart(m[1], v, b - m[3].length, m[1]);
+    });
     if (has('</')) each(/<((?:\w+:)?[A-Za-z][\w.-]*)(?:\s[^<>]*)?>([^<]+)(?=<\/)/g, (m, a, b) => { if (isSensitive(m[1]) && !NOT_SECRET.test(m[2].trim())) add(a, b, async () => m[0].slice(0, m[0].length - m[2].length) + await this.named(m[2], m[1], [...at, `<${m[1]}>`]), 2); });
     if (colon || equals) each(/(?<![\w.]|[\w.]-)([A-Za-z_][\w.-]{0,80})(\\*["'`]|&quot;)?([^\S\n]*(?:=>|:=|:(?!\/\/)|=)[^\S\n]*)(\\*["'`]|&quot;)?/g, (m, a, from) => {
-      if (!isSensitive(m[1]) || /authorization$|cookie$/i.test(m[1]) && !m[4]) return;
-      const q = m[4]; let e;
+      if (snake(m[1]) === 'auth' ? !looks(s.slice(from, from + 200).match(/^[^\s"'`,;]*/)[0]) : !isSensitive(m[1]) || /authorization$|cookie$/i.test(m[1]) && !m[4]) return;
+      let q = m[4], e;
+      if (!q && m[3].includes(':')) { // "password: string" names a type; a default may follow it
+        IS_TYPE.lastIndex = from;
+        if (IS_TYPE.test(s)) {
+          const rest = s.slice(IS_TYPE.lastIndex, IS_TYPE.lastIndex + 200), eq = rest.match(/^\s*=\s*(["'`])?/);
+          if (eq) { from = IS_TYPE.lastIndex + eq[0].length; q = eq[1]; } else if (/^[ \t]*(?:[;,)}\]]|\/\/|#|\r?\n|$)/.test(rest)) return;
+        }
+      }
       if (!q && s[from] === '=' && /={1,2}\s/y.test(s.slice(from, from + 3))) return; // "token === null" compares, it does not assign
       // YAML block: "password: |" and the more deeply indented lines under it
       if (!q && colon && /[:=]/.test(m[3]) && (s[from] === '|' || s[from] === '>')) {
@@ -2690,13 +2742,14 @@ class Redactor {
         const whole = /^\s*(?:export\s+|set\s+|- )?$/i.test(start) && !m[2] && !/[\s&;,][\w.-]+=/.test(rest);
         e = from + (whole ? rest.trimEnd().length : rest.match(/^(?:Bearer|Basic|Token)\s+[^\s,;&"'<>]+|^[^\s,;&"'`<>)\]}\\]*/i)[0].length);
       }
-      const v = s.slice(from, e); if (!v || NOT_SECRET.test(v.trim())) return;
+      const v = s.slice(from, e); if (!v || NOT_SECRET.test(v.trim()) || !q && isReference(v.trim())) return;
       add(a, e, async () => s.slice(a, from) + await this.named(v, m[1], [...at, m[1]]), 3);
     });
     if (on('url') && has('://')) each(/(?<![\w+.-])[a-z][a-z0-9+.-]{1,30}:\/\/[^\s"'<>`\\]+/gi, (m, a) => { let u = m[0].replace(/[.,;:!]+$/, ''); if (/[)\]}]$/.test(u) && !/[([{]/.test(u)) u = u.replace(/[)\]}]+$/, ''); add(a, a + u.length, () => this.url(u, at, depth), 4); });
     if (on('query') && equals && has('&')) each(/(?<![^\s"'(?])[\w.[\]%-]+=[^\s&"'<>]*(?:&[\w.[\]%-]+=[^\s&"'<>]*)+/g, (m, a, b) => add(a, b, () => this.query(m[0], at, depth), 4));
     if (has('eyJ')) each(/(?<![\w-])eyJ[\w-]{6,}(?:\.[\w-]*){2}(?:(?:\.[\w-]*){2})?/g, (m, a, b) => add(a, b, () => this.jwt(m[0], at, depth), 4));
     each(/(?<![\w-])v[1-4]\.(?:local|public)\.[\w-]{20,}(?:\.[\w-]+)?/g, (m, a, b) => add(a, b, () => this.hide(m[0], 'PASETO token', at), 4));
+    if (/gh[porsu]_|github_pat_|sk-ant-|glpat-|[sr]k_(?:live|test)_|xox[baprs]-/.test(s)) each(RUN_IN, (m, a, b) => add(a, b, () => this.hide(m[0], SECRETS.find(([re]) => re.test(m[0]))?.[1] || 'secret', at), 4));
     if (s.length >= 15) each(ANY_SECRET, (m, a, b) => { const what = SECRETS.find(([re]) => re.test(m[0]))?.[1]; if (!/publishable/.test(what)) add(a, b, () => this.hide(m[0], what || 'secret', at), 4); });
     if (/bearer|basic/i.test(s)) each(/(?<![\w-])(Bearer|Basic)\s+([\w.~+/-]{8,}=*)/gi, (m, a, b) => { const c = m[2], basic = /^basic$/i.test(m[1]); if (basic ? (tryText(b64ToBytes(c) || new Uint8Array()) || '').includes(':') : /\d/.test(c) || c.length >= 24) add(a, b, () => this.auth(m[0], at), 4); });
     for (const d of customSecrets()) each(/[^\s"'<>,;=()[\]{}]+/g, (m, a, b) => { if (d.re.test(m[0])) add(a, b, () => this.hide(m[0], d.name, at), 4); });
@@ -2711,7 +2764,50 @@ class Redactor {
       return c !== null && c !== d ? encodeURIComponent(c) : this.sweep(m[0], at, depth + 1, ['percent']);
     }, 6); });
     if (on('blob')) each(/(?<![\w+/-])(?:0x)?[A-Za-z0-9+/_-]{12,}={0,2}(?![\w+/-])/g, (m, a, b) => add(a, b, () => this.blob(m[0], at, depth), 7));
-    return out.sort((x, y) => x.a - y.a || y.b - x.b || x.rank - y.rank);
+    out.sort((x, y) => x.a - y.a || y.b - x.b || x.rank - y.rank);
+    // A long word that runs into a value known by its name, as in -pSECRET, must not hide that value.
+    const named = out.filter((x) => x.rank === 2); let i = 0;
+    return named.length ? out.filter((x) => { if (x.rank !== 7) return true; while (i < named.length && named[i].b <= x.a) i++; return !(i < named.length && named[i].a > x.a && named[i].a < x.b); }) : out;
+  }
+  /** Tables: a name with its value in the next cell, or a column title with values below it. */
+  tables(s, apart) {
+    for (const d of ['\t', '|', '│', ',', ';']) {
+      if (!s.includes(d)) continue;
+      const comma = d === ',' || d === ';', text = ([a, b]) => s.slice(a, b);
+      let columns = null, last = -2; // titles of the table being read, and its latest row
+      const lines = []; for (const m of s.matchAll(/[^\r\n]+|\r?\n(?=\r?\n)/g)) lines.push([m.index, m[0]]);
+      for (let n = 0; n < lines.length; n++) {
+        const [at, line] = lines[n];
+        if (RULE.test(line) && line.trim() && !(d === '\t' && line.includes('\t'))) { if (last === n - 1) last = n; continue; }
+        if (!line.includes(d)) { columns = null; continue; }
+        const top = last !== n - 1; last = n; // titles are only ever on top
+        const names = NAME_IN.test(line); if (!names && !columns) continue;
+        const row = cells(line, at, d);
+        if (columns && row.length <= columns[0]) columns = null;
+        if (columns) for (const c of columns) if (row[c] && (ANY_WORD.test(text(columns.head[c])) || looks(text(row[c])))) apart(text(columns.head[c]), text(row[c]), row[c][0], text(columns.head[c]));
+        if (!names) continue;
+        const own = row.map((c) => isName(text(c)));
+        if (!own.includes(true)) continue;
+        // Titles: every cell reads like one, and the next row has as many cells but no name in the same place.
+        let k = n + 1; while (k < lines.length && RULE.test(lines[k][1]) && lines[k][1].trim()) k++;
+        const next = lines[k]?.[1].includes(d) ? cells(lines[k][1], lines[k][0], d) : null, first = own.indexOf(true), filled = row.filter((c) => c[1] > c[0]);
+        const titles = top && next && next.length === row.length && !(next[first] && isName(text(next[first]))) && filled.length > 1
+          && filled.every((c) => { const t = text(c); return /^[A-Za-z_#][\w .()/#-]{0,40}$/.test(t) && !looks(t.replace(/[ ()/#]/g, '')) || isName(t); })
+          && (k > n + 1 || filled.length > 2 || filled[0] !== row[first] || LABEL.test(text(filled[1])) || isName(text(filled[1])))
+          && (!comma || !/[,;]\s|\s[,;]|[,;]$/.test(line));
+        if (titles) { if (!columns) { columns = own.flatMap((x, i) => (x ? [i] : [])); columns.head = row; } continue; }
+        if (comma && (row.length !== 2 || /\s/.test(line.trim()))) continue;
+        own.forEach((x, i) => {
+          if (!x) return;
+          const name = text(row[i]); if (d === '|' && filled.length === row.length && /^[a-z]\w* /.test(name)) return; // cat password | base64
+          for (let j = i + 1; j < row.length && !own[j]; j++) {
+            const v = text(row[j]); if (!v) continue;
+            const near = filled[filled.indexOf(row[i]) + 1] === row[j], prose = /\s/.test(v) && (/\s/.test(name) || /(?:^|\s)(?:the|a|an|your|to|for|of|is|used|with|in|on|by)(?:\s|$)/i.test(v));
+            if (near && !comma && ANY_WORD.test(name) ? !prose && !LABEL.test(v) && (/pass|pwd/i.test(name) || !/\s/.test(v)) : looks(v) && !/\s/.test(v)) apart(name, v, row[j][0], name);
+          }
+        });
+      }
+    }
   }
   /** Where known secrets appear in s. Looks each position up by its first six characters, so thousands of secrets cost no more than one. */
   seen(s) {
@@ -2725,7 +2821,7 @@ class Redactor {
   }
   async sweep(s, at, depth, without = []) {
     if (s.length < 4 || depth > DEEP * 3) return s;
-    if (s.length < 12 && !this.opts.personal && !customSecrets().length && !/[=:<%{[]/.test(s) && !this.seen(s).length) return s; // too short to hold anything
+    if (s.length < 12 && !this.opts.personal && !customSecrets().length && !/[=:<%{[\t|\n]/.test(s) && !this.seen(s).length) return s; // too short to hold anything
     let out = '', end = 0;
     for (const { a, b, go } of this.spots(s, at, depth, without)) {
       if (b <= end) continue;
