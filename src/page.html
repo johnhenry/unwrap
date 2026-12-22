@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Unwrap</title>
-<meta name="claude:search" content="Unwrap is a decoder and editor for opaque strings. Paste a token, URL, certificate, base64 or hex blob, cron line, curl command or log line and it opens every layer nested inside. Change a buried value and it rebuilds the whole string; compare two values; check signatures, certificates and hashes. Everything runs in the page. Looks like a pale green customs form with nested frames. Also known as a JWT decoder, base64 decoder, string identifier.">
+<meta name="claude:search" content="Unwrap is a decoder and editor for opaque strings. Paste a token, URL, certificate, base64 or hex blob, cron line, curl command or log line and it opens every layer nested inside. Change a buried value and it rebuilds the whole string; compare two values; check signatures, certificates and hashes. It can also mask the secrets in a text, in every layer, so it is safe to share, and list the secrets, tokens and IDs in a log or HAR file. Everything runs in the page. Looks like a pale green customs form with nested frames. Also known as a JWT decoder, base64 decoder, string identifier.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
 <style>
@@ -80,7 +80,7 @@ pre.wrap { white-space: pre-wrap; overflow-wrap: anywhere; }
 .pic { max-width: 100%; max-height: 320px; justify-self: start; border: 1px solid var(--rule); background: repeating-conic-gradient(#d4d9d5 0 25%, #fff 0 50%) 0 0 / 16px 16px; }
 #other { display: grid; gap: 8px; }
 #other[hidden] { display: none; }
-.sealed .copy { font-size: inherit; padding: inherit; }
+.sealed .copy { font-size: 16px; padding: 7px 11px; }
 .embedded #try, .embedded #samples, .embedded h1 + p { display: none; }
 .embedded #input { height: 112px; min-height: 60px; }
 .panel { background: var(--wash); padding: 12px; display: grid; gap: 10px; }
@@ -100,6 +100,29 @@ button.main:hover { text-decoration: underline; }
 .change .what { font: 500 14px/1.5 var(--mono); overflow-wrap: anywhere; }
 .side { display: grid; grid-template-columns: 58px minmax(0, 1fr); gap: 10px; font: 400 14px/1.5 var(--mono); overflow-wrap: anywhere; }
 .side > :first-child { font: 600 15px/1.45 var(--display); }
+.modes button[aria-pressed="true"] { background: var(--customs); color: var(--on-customs); border-color: var(--customs); }
+.report { margin: 0; padding: 0; list-style: none; }
+.report li { border-top: 1px solid var(--rule); padding: 7px 0; display: grid; gap: 1px; overflow-wrap: anywhere; }
+.report b { font: 700 17px/1.3 var(--display); }
+.report .where { font: 400 13px/1.5 var(--mono); color: var(--muted); }
+.report h2, .safe h2 { font: 700 24px/1.15 var(--display); margin: 0; }
+.safe textarea { height: 220px; min-height: 120px; }
+.check { display: flex; gap: 8px; align-items: baseline; color: var(--ink); font: 400 15px/1.4 var(--body); letter-spacing: 0; }
+.check input { accent-color: var(--customs); }
+#requests { display: none; }
+.nosave .save { display: none; }
+.devtools { display: grid; grid-template-columns: minmax(220px, 34%) minmax(0, 1fr); height: 100vh; font-size: 14px; }
+.devtools #requests { display: grid; grid-template-rows: auto minmax(0, 1fr); border-right: 1px solid var(--rule); min-width: 0; }
+.devtools #requests .row { padding: 8px; border-bottom: 1px solid var(--rule); }
+.devtools #requests input { flex: 1 1 100%; min-width: 0; }
+.devtools #list { margin: 0; padding: 0; list-style: none; overflow: auto; }
+.devtools #list button { display: grid; grid-template-columns: 3.6em 2.6em minmax(0, 1fr); gap: 6px; width: 100%; text-align: left; border: 0; border-bottom: 1px solid var(--rule); border-radius: 0; font: 400 12px/1.4 var(--mono); color: var(--ink); padding: 5px 8px; }
+.devtools #list button span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.devtools #list button[aria-pressed="true"] { background: var(--wash); box-shadow: inset 4px 0 var(--customs); }
+.devtools main { display: block; overflow: auto; margin: 0; padding: 12px 14px 40px; max-width: none; }
+.devtools .source { position: static; margin-bottom: 14px; }
+.devtools h1, .devtools .source > label, .devtools #clear, .devtools #pick, .devtools #compare, .devtools details.own { display: none; }
+.devtools #input { height: 84px; }
 details.own > summary { cursor: pointer; font: 600 16px/1.3 var(--display); color: var(--customs); }
 details.own > div { display: grid; gap: 10px; padding-top: 10px; }
 details.own textarea { height: 150px; min-height: 80px; font-size: 13px; border-width: 1px; }
@@ -125,7 +148,7 @@ details.own textarea { height: 150px; min-height: 80px; font-size: 13px; border-
 <main>
   <section class="source">
     <h1>Unwrap</h1>
-    <p class="lede">Paste any opaque string. Unwrap names it, opens whatever is packed inside, and lets you change a value and wrap it back up.</p>
+    <p class="lede">Paste any opaque string. Unwrap names it, opens whatever is packed inside, and lets you change a value and wrap it back up. It can also hide the secrets inside, so you can share the rest.</p>
     <label for="input">Contents</label>
     <textarea id="input" spellcheck="false" autocomplete="off" autocapitalize="off" placeholder="A token, URL, certificate, base64, hex, cron line, timestamp, curl command, log line…"></textarea>
     <div class="row">
@@ -134,6 +157,11 @@ details.own textarea { height: 150px; min-height: 80px; font-size: 13px; border-
       <button id="compare" type="button" aria-expanded="false" aria-controls="other">Compare with another</button>
       <input id="file" type="file" hidden>
       <span class="small" id="status" role="status"></span>
+    </div>
+    <div class="row modes" id="modes" role="group" aria-label="What to do with it">
+      <button type="button" data-mode="decode" aria-pressed="true">Decode</button>
+      <button type="button" data-mode="safe" aria-pressed="false">Make it safe to share</button>
+      <button type="button" data-mode="scan" aria-pressed="false">List secrets and IDs</button>
     </div>
     <div id="other" hidden>
       <label for="second">Second value</label>
@@ -147,6 +175,8 @@ details.own textarea { height: 150px; min-height: 80px; font-size: 13px; border-
         <p class="small">Teach Unwrap your ID types. Named groups in the pattern become fields, and <code>link</code> can use <code>{0}</code> or <code>{group}</code>. Saved in this browser only; the command line reads the same file.</p>
         <label for="formats">Formats, as JSON</label>
         <textarea id="formats" spellcheck="false"></textarea>
+        <label for="protos">Protobuf schema (.proto), for real field names</label>
+        <textarea id="protos" spellcheck="false" placeholder="syntax = &quot;proto3&quot;;&#10;message Order { string id = 1; }"></textarea>
         <div class="row"><button id="save-formats" type="button">Use these formats</button><span class="small" id="formats-status" role="status"></span></div>
       </div>
     </details>
@@ -161,7 +191,8 @@ details.own textarea { height: 150px; min-height: 80px; font-size: 13px; border-
 const $ = (id) => document.getElementById(id);
 const el = (tag, cls, ...kids) => { const e = document.createElement(tag); if (cls) e.className = cls; e.append(...kids); return e; };
 const input = $('input'), result = $('result');
-let run = 0, timer, fileBytes = null;
+let run = 0, timer, fileBytes = null, bigText = null, mode = 'decode';
+const current = () => fileBytes ?? bigText ?? input.value;
 
 function say(msg) { $('status').textContent = msg; clearTimeout(say.t); say.t = setTimeout(() => { $('status').textContent = ''; }, 2500); }
 function copyButton(text, what, label = 'Copy') {
@@ -209,7 +240,7 @@ function editPanel(node, e) {
   if (e.signed) { let l; [key, l] = field('Key to sign the token again (optional): shared secret, PEM private key or JWK', 'textarea', 'key'); p.append(l, key); }
   p.append(el('div', 'row', button('Wrap it back up', async () => {
     try {
-      const before = fileBytes || input.value;
+      const before = current();
       const { value, notes } = await rewrap(node, text.value, { sign: key?.value.trim() ? signer(key.value) : undefined });
       if (typeof value !== 'string') { msg.replaceChildren(outcome([{ ok: false, detail: 'The rebuilt file is binary, so it cannot be shown here. Use the command line to edit it.' }])); return; }
       sealed = { before, value, notes, what: node.label };
@@ -229,7 +260,7 @@ function checkPanel(node, depth) {
     p.append(l, host, el('div', 'row', button('Check the certificates', attempt(async () => (await verifyChain(node.input, { host: host.value.trim() || undefined })).steps), 'main')));
   } else {
     const [hash, l] = field('Expected SHA-1, SHA-256, SHA-384 or SHA-512', 'input');
-    p.append(l, hash, el('div', 'row', button('Check the hash', attempt(async () => [await verifyHash(depth ? node.bytes ?? node.input : fileBytes || input.value, hash.value)]), 'main')));
+    p.append(l, hash, el('div', 'row', button('Check the hash', attempt(async () => [await verifyHash(depth ? node.bytes ?? node.input : current(), hash.value)]), 'main')));
   }
   p.append(msg);
   return p;
@@ -297,7 +328,44 @@ function setCompare(on) {
   $('other').hidden = !on; $('compare').setAttribute('aria-expanded', String(on));
   $('compare').textContent = on ? 'Stop comparing' : 'Compare with another';
   if (!on) $('second').value = '';
+  $('modes').hidden = on;
   show();
+}
+function setMode(m) { mode = m; for (const b of $('modes').children) b.setAttribute('aria-pressed', String(b.dataset.mode === m)); }
+const choice = { personal: false, strict: false };
+const tick = (mine, what) => async (part) => { say(`${what} ${Math.round(part * 100)}%`); await new Promise((r) => setTimeout(r)); if (mine !== run) throw new Error('stopped'); };
+const lineItem = (title, cls, ...rest) => el('li', '', el('span', '', el('b', cls, title)), ...rest.filter(Boolean).map((x) => el('span', 'where', x)));
+async function safeView(mine) {
+  const r = await redact(current(), { ...choice, tick: tick(mine, 'Checking') }), text = typeof r.value === 'string', total = r.found.reduce((n, f) => n + f.count, 0);
+  const check = (key, label) => { const c = el('input'); c.type = 'checkbox'; c.checked = choice[key]; c.onchange = () => { choice[key] = c.checked; show(); }; return el('label', 'check', c, label); };
+  const [out, l] = field('Safe version'); out.readOnly = true; if (text) out.value = r.value.length > 1e6 ? `${r.value.slice(0, 1e6)}\n… cut here; Copy and Save give all of it` : r.value;
+  const save = () => { const a = el('a'), name = (fileName || 'safe.txt').replace(/(\.[^.]*)?$/, (x) => `${fileName ? '-safe' : ''}${x}`); a.href = URL.createObjectURL(new Blob([r.value])); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); };
+  return el('div', 'sealed safe', el('h2', '', total ? `${plural(total, 'secret')} masked` : 'Nothing to mask was found'),
+    ...(total ? [] : [el('p', '', 'Read it through before you share it. Only secrets in a known format, or beside a name such as password or token, can be recognised.')]),
+    ...r.notes.map((n) => el('p', '', n)),
+    el('div', '', check('personal', 'Also mask email, IPv4 and card numbers'), check('strict', 'Also mask long values that cannot be identified')),
+    ...(text ? [l, out] : [el('p', '', 'This file is binary. Save it to get the safe version.')]),
+    el('div', 'row', ...(text ? [copyButton(r.value, 'the safe version', 'Copy safe version')] : []), button('Save as a file', save, 'save')),
+    el('ul', 'report', ...r.found.slice(0, 200).map((f) => lineItem(`${f.what}${f.count > 1 ? `, ${num(f.count)} times` : ''}`, '', f.name, f.where && `in ${f.where}`)),
+      ...r.unchecked.slice(0, 50).map((x) => lineItem('Not identified, left as is', 'warned', `${x.start}… (${num(x.length)} characters), ${x.why}`, x.where && `in ${x.where}`))));
+}
+function scanView(r) {
+  const req = (at) => (r.requests && at.length ? `${r.requests[at[0] - 1].method} ${r.requests[at[0] - 1].where}` : ''), out = el('div', 'diff');
+  const group = (title, items) => out.append(el('div', 'report', el('h2', '', title), el('ul', 'report', ...items.slice(0, 200), ...(items.length > 200 ? [el('li', 'small', `${num(items.length - 200)} more. The command line lists all of them.`)] : []))));
+  const spot = (at) => [places(at, r.unit), req(at)].filter(Boolean).join(' · ');
+  out.append(el('p', 'small', scanTitle(r) + (r.times ? ` · ${r.times.first} to ${r.times.last}` : '')));
+  group(r.attention.length ? `Needs attention: ${num(r.attention.length)}` : 'Nothing needs attention', r.attention.map((a) => lineItem(`${a.level === 'secret' ? 'Secret' : 'Problem'}: ${a.what}`, a.level === 'secret' ? 'bad' : 'warned', a.detail, spot(a.at))));
+  if (r.tokens.length) group(`Tokens and certificates: ${num(r.tokens.length)}`, r.tokens.map((t) => lineItem(t.label, '', [t.summary, t.who].filter(Boolean).join(' · '), t.path && `inside ${t.path}`, spot(t.at))));
+  for (const g of r.ids) group(`${g.kind}: ${num(g.distinct)} different, ${num(g.total)} in all`, g.top.map((x) => lineItem(x.value, '', `${plural(x.count, 'time')} · first on ${spot(x.at.slice(0, 1))}`)));
+  if (r.unopened) out.append(el('p', 'small', `${num(r.unopened)} packed values were not opened, because there are so many.`));
+  return out;
+}
+async function modeView(mine) {
+  const v = current();
+  if (!v.length) return el('p', 'empty', mode === 'safe' ? 'Paste something, or open a file, to get a version that is safe to share.' : 'Paste a log, or open a log or HAR file, to list the secrets, tokens and IDs in it.');
+  if (mode === 'safe') return safeView(mine);
+  if (typeof v !== 'string') return el('p', 'empty', 'This file is binary. Only text files can be listed.');
+  return scanView(await scan(v, { tick: tick(mine, 'Reading') }));
 }
 function diffView(d) {
   const rows = [], clip = (v) => (v === undefined ? '(absent)' : v.length > 400 ? `${v.slice(0, 340)} … (${v.length.toLocaleString()} characters)` : v);
@@ -315,14 +383,19 @@ function diffView(d) {
 async function show(as) {
   const mine = ++run;
   if (!$('other').hidden) {
-    const at = Date.now(), [x, y] = await Promise.all([analyze(fileBytes || input.value, { now: at }), analyze($('second').value, { now: at })]);
+    const at = Date.now(), [x, y] = await Promise.all([analyze(current(), { now: at }), analyze($('second').value, { now: at })]);
     if (mine === run) result.replaceChildren(x && y ? diffView(compareTrees(x, y)) : el('p', 'empty', 'Paste a value in both boxes to see only what differs, layer by layer.'));
     return;
   }
-  const tree = await analyze(fileBytes || input.value, { as });
+  if (mode !== 'decode') {
+    let view; try { view = await modeView(mine); } catch (e) { view = el('p', 'empty', e.message); }
+    if (mine === run) { result.replaceChildren(view); if (/%$/.test($('status').textContent)) say(''); }
+    return;
+  }
+  const tree = await analyze(current(), { as });
   if (mine !== run) return;
   if (!tree) {
-    result.replaceChildren(el('p', 'empty', 'Nothing to unwrap yet. Paste something, drop a file on the page, or pick an example.'));
+    result.replaceChildren(el('p', 'empty', emptyText));
     return;
   }
   const out = sealed ? [sealedNote()] : [];
@@ -337,21 +410,26 @@ async function show(as) {
   out.push(layer(tree, 0));
   result.replaceChildren(...out);
 }
-function load(text, keep) { clearTimeout(timer); fileBytes = null; if (!keep) sealed = null; input.value = text; input.scrollTop = 0; show(); }
+let fileName = '';
+const HINT = input.placeholder;
+let emptyText = 'Nothing to unwrap yet. Paste something, drop a file on the page, or pick an example.';
+function load(text, keep) { clearTimeout(timer); fileBytes = bigText = null; fileName = ''; input.placeholder = HINT; if (!keep) sealed = null; input.value = text; input.scrollTop = 0; show(); }
 async function openFile(f) {
   if (!f) return;
-  if (f.size > 8e6) { say('That file is over 8 MB. Try a smaller one.'); return; }
+  if (f.size > 20e6) { say('That file is over 20 MB. The command line can read it.'); return; }
   clearTimeout(timer);
   let bytes;
   try { bytes = new Uint8Array(await f.arrayBuffer()); } catch { say('That file could not be read.'); return; }
   let text = null; try { text = new TextDecoder('utf-8', { fatal: true }).decode(bytes); } catch {}
-  if (text !== null && !text.includes('\0')) load(text);
-  else { fileBytes = bytes; sealed = null; input.value = ''; show(); }
   say(`Opened ${f.name}`);
+  const plain = text !== null && !text.includes('\0'), big = plain && text.length > 5e5;
+  if (mode === 'decode' && $('other').hidden && plain && (big || harRequests(text))) setMode('scan');
+  if (plain && !big) { load(text); fileName = f.name; } else { fileBytes = plain ? null : bytes; bigText = plain ? text : null; sealed = null; input.value = ''; input.placeholder = `${f.name} is open`; fileName = f.name; show(); }
 }
 
 const typed = () => { clearTimeout(timer); timer = setTimeout(show, 120); };
-input.addEventListener('input', () => { fileBytes = null; sealed = null; typed(); });
+for (const b of $('modes').children) b.onclick = () => { setMode(b.dataset.mode); show(); };
+input.addEventListener('input', () => { fileBytes = bigText = null; fileName = ''; sealed = null; typed(); });
 $('second').addEventListener('input', typed);
 $('compare').onclick = () => { setCompare($('other').hidden); if (!$('other').hidden) $('second').focus(); };
 
@@ -361,12 +439,14 @@ let stored = null; try { stored = localStorage.getItem(STORE); } catch { /* stor
 $('formats').value = stored ?? EXAMPLE;
 function useFormats(text) { let list; try { list = text.trim() ? JSON.parse(text) : []; } catch (e) { throw new Error(`Not valid JSON: ${e.message}`); } setFormats(list); return list.length; }
 if (stored) try { useFormats(stored); } catch { /* shown again when they save */ }
+let protos = ''; try { protos = localStorage.getItem('unwrap-protos') || ''; setSchemas(protos); } catch { /* shown again when they save */ }
+$('protos').value = protos;
 $('save-formats').onclick = () => {
   const st = $('formats-status');
   try {
-    const n = useFormats($('formats').value); let kept = true;
-    try { localStorage.setItem(STORE, $('formats').value); } catch { kept = false; }
-    st.className = 'small'; st.textContent = `Using ${n} ${n === 1 ? 'format' : 'formats'}${kept ? '' : ' until you close this page'}.`; show();
+    const n = useFormats($('formats').value), m = setSchemas($('protos').value).length; let kept = true;
+    try { localStorage.setItem(STORE, $('formats').value); localStorage.setItem('unwrap-protos', $('protos').value); } catch { kept = false; }
+    st.className = 'small'; st.textContent = `Using ${n} ${n === 1 ? 'format' : 'formats'}${m ? ` and ${plural(m, 'protobuf message')}` : ''}${kept ? '' : ' until you close this page'}.`; show();
   } catch (e) { st.className = 'small bad'; st.textContent = e.message; }
 };
 $('clear').onclick = () => { load(''); input.focus(); };
@@ -405,6 +485,7 @@ const SAMPLES = [
   ['Certificate', () => /*CERT*/],
   ['Log line', () => `${new Date((now - 5400) * 1000).toISOString()} WARN refresh failed ip=10.0.0.12 req=f47ac10b-58cc-4372-a567-0e02b2c3d479 token=${sampleJwt}`],
   ['curl command', () => `curl -X POST 'https://api.example.test/v1/orders?limit=10' \\\n  -H 'Authorization: Bearer ${sampleJwt}' \\\n  -H 'Content-Type: application/json' \\\n  -d '{"sku":"A-118","ship_after":"2027-01-04T09:00:00Z"}'`],
+  ['Protobuf with a schema', () => { $('protos').value = 'syntax = "proto3";\nmessage Order { string id = 1; Status status = 2; repeated string skus = 3; }\nenum Status { NEW = 0; PAID = 1; }'; $('save-formats').onclick(); return 'CglvcmRfODgxMjMQARoFQS0xMTgaBUItMjA3'; }],
   ['Cron line', () => '30 9 * * 1-5'],
   ['Hidden characters', () => 'pay\u200bpal.example.test'],
   ['SAML request', async () => `https://idp.example.test/sso?SAMLRequest=${encodeURIComponent(bytesToB64(await deflate(enc('<samlp:AuthnRequest xmlns:samlp="urn:oasis:names:tc:SAML:2.0:protocol" xmlns:saml="urn:oasis:names:tc:SAML:2.0:assertion" ID="_8e8dc5f69a98cc4c" Version="2.0" IssueInstant="' + new Date((now - 120) * 1000).toISOString() + '" Destination="https://idp.example.test/sso" AssertionConsumerServiceURL="https://app.example.test/acs"><saml:Issuer>https://app.example.test</saml:Issuer></samlp:AuthnRequest>'), 'deflate-raw')))}`],

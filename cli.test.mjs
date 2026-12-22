@@ -64,7 +64,7 @@ test('custom formats file', () => {
 test('mcp: old and new handshakes', () => {
   const ask = (...m) => run(['mcp'], m.map((x) => (typeof x === 'string' ? x : JSON.stringify({ jsonrpc: '2.0', ...x }))).join('\n') + '\n').out.trim().split('\n').map((l) => JSON.parse(l));
   const old = ask({ id: 1, method: 'initialize', params: { protocolVersion: '2025-06-18' } }, { method: 'notifications/initialized' }, { id: 2, method: 'tools/list' }, { id: 3, method: 'tools/call', params: { name: 'unwrap', arguments: { input: '@daily' } } }, { id: 4, method: 'tools/call', params: { name: 'unwrap' } }, { id: 5, method: 'nope' }, 'junk');
-  assert.equal(old.length, 6); assert.equal(old[0].result.protocolVersion, '2025-06-18'); assert.equal(old[1].result.tools.length, 3); assert.equal(old[1].result.resultType, undefined);
+  assert.equal(old.length, 6); assert.equal(old[0].result.protocolVersion, '2025-06-18'); assert.equal(old[1].result.tools.length, 5); assert.equal(old[1].result.resultType, undefined);
   assert.match(old[2].result.content[0].text, /Cron/); assert.equal(old[3].result.isError, true); assert.equal(old[4].error.code, -32601); assert.equal(old[5].error.code, -32700);
   const meta = (v) => ({ _meta: { 'io.modelcontextprotocol/protocolVersion': v } });
   const now = ask({ id: 1, method: 'server/discover', params: meta('2026-07-28') }, { id: 2, method: 'tools/list', params: meta('2026-07-28') }, { id: 3, method: 'tools/list', params: meta('1900-01-01') }, { id: 4, method: 'tools/call', params: { ...meta('2026-07-28'), name: 'set_value', arguments: { input: '{"a":1}', path: '$.a', value: '2' } } });
@@ -75,4 +75,16 @@ test('split and whole', () => {
   assert.match(run(['--split', 'red', 'shoes']).out, /^Several values/); assert.equal(run(['--split', 'red']).code, 1);
   assert.match(run(['--whole'], '{"a":1} {"b":2}').out, /^Text/); assert.equal(run(['--whole', '--split', 'x']).code, 2);
   assert.equal(run(['set', 'value 2', '#000', '#fff #123456']).out.trim(), '#fff #000');
+});
+test('redact, scan and schemas', () => {
+  const secret = 'hunter2-Zebra!', packed = u(gzipSync(`{"password":"${secret}"}`));
+  let r = run(['redact'], `state=${packed}\n`); assert.equal(r.code, 0); assert.ok(r.out.startsWith('state=') && r.out.endsWith('\n')); assert.match(r.err, /Masked 1 value\n  password  REDACTED-PASSWORD-1  in base64 › gzip/);
+  assert.ok(!run([], r.out).out.includes(secret)); assert.equal(JSON.parse(run(['redact', '--json', `password=${secret}`]).out).value, 'password=REDACTED-PASSWORD-1');
+  assert.equal(run(['redact', '--personal', 'to a@example.test']).out, 'to REDACTED-EMAIL-1'); assert.equal(run(['redact'], '').code, 1);
+  const log = join(dir, 'a.log'); writeFileSync(log, `2026-12-22T09:00:00Z ok\n2026-12-22T09:00:01Z password=${secret}\n`);
+  r = run(['scan', log]); assert.equal(r.code, 1); assert.match(r.out, /secret   password  line 2/); assert.ok(!r.out.includes(secret));
+  assert.equal(run(['scan'], 'all quiet\n').code, 0); assert.equal(run(['scan', '/no/such']).code, 2); assert.equal(JSON.parse(run(['scan', '--json', log, log]).out).length, 2);
+  const proto = join(dir, 'a.proto'); writeFileSync(proto, 'syntax="proto3"; message User { string name = 1; int32 age = 2; }');
+  assert.match(run(['--proto', proto, Buffer.from('0a03626f621007', 'hex').toString('base64')]).out, /Protocol Buffers: User[\s\S]*"name": "bob"/);
+  assert.equal(run(['--proto', proto, '--message', 'X', 'a']).code, 2); assert.equal(run(['--message', 'X', 'a']).code, 2);
 });

@@ -165,14 +165,16 @@ function querySpans(s, from, to) {
 const sealQuery = (s, [a, b, bare]) => splice(s, a, b, (v) => (bare ? '=' : '') + encodeURIComponent(v));
 
 // ---------- detectors (sync). Each returns a node, or null. ----------
-const D = [], B = [];
+const D = [], B = [], FIRST = [];
 /** Add a text detector: (text, ctx) => node | null. */
 export const det = (fn) => D.push(fn);
 /** Add a detector for bytes that are not text: async (bytes, ctx, magic) => node | null. */
 export const detBytes = (fn) => B.push(fn);
+/** The same, but asked before bytes are tried as text. */
+export const detBytesFirst = (fn) => FIRST.push(fn);
 
 // --- secrets by prefix
-const SECRETS = [
+export const SECRETS = [
   [/^sk-ant-api\d\d-[\w-]{20,}$/, 'Anthropic API key'],
   [/^sk-ant-oat\d\d-[\w-]{20,}$/, 'Anthropic OAuth token'],
   [/^sk-ant-[\w-]{20,}$/, 'Anthropic key'],
@@ -199,7 +201,15 @@ const SECRETS = [
   [/^shp(at|ss|ca)_[a-f0-9]{32}$/, 'Shopify token'],
   [/^pypi-[\w-]{40,}$/, 'PyPI API token'],
   [/^dp\.(st|pt|ct|sa)\.[\w.-]{20,}$/, 'Doppler token'],
+  [/^xapp-[\w-]{20,}$/, 'Slack app token'],
+  [/^ya29\.[\w-]{20,}$/, 'Google OAuth token'],
+  [/^GOCSPX-[\w-]{20,}$/, 'Google client secret'],
+  [/^whsec_[A-Za-z0-9+/=]{20,}$/, 'Webhook signing secret'],
+  [/^AGE-SECRET-KEY-1[0-9A-Z]{50,}$/, 'age private key'],
+  [/^\d{8,10}:AA[\w-]{33}$/, 'Telegram bot token'],
 ];
+/** The same formats, found anywhere in a longer text. */
+export const secretsAnywhere = () => new RegExp(`(?<![\\w-])(?:${SECRETS.map(([re]) => re.source.slice(1, -1).replace(/\((?!\?)/g, '(?:')).join('|')})(?![\\w-])`, 'g');
 det((s) => {
   if (s.length > 400 || /\s/.test(s)) return null;
   const hit = SECRETS.find(([re]) => re.test(s));
@@ -408,7 +418,8 @@ det((s) => {
 });
 
 // --- HTTP message / header block
-det((s) => {
+const OPENS = new Set(['jwt', 'jwe', 'paseto', 'secret', 'uuid', 'json', 'base64', 'traceparent', 'xray', 'saml', 'custom']);
+det((s, ctx) => {
   if (!s.includes('\n')) return null;
   const lines = s.split(/\r?\n/);
   let i = 0, start = null;
@@ -432,6 +443,7 @@ det((s) => {
     fields.push({ k, v });
     if (/^(authorization|proxy-authorization)$/i.test(k)) children.push({ label: k, input: `${k}: ${v}`, seal: splice(s, lineAt, lineEnd) });
     else if (/^(cookie|set-cookie|location|x-amzn-trace-id|traceparent|date|last-modified|expires|x-api-key)$/i.test(k)) children.push({ label: k, input: v, seal: splice(s, valueAt, lineEnd) });
+    else if (v.length >= 8 && OPENS.has(quickKind(v, ctx))) children.push({ label: k, input: v, seal: splice(s, valueAt, lineEnd) });
   }
   if (body) children.push({ label: 'body', input: body, seal: (v) => {
     const head = s.slice(0, bodyAt).replace(/^(content-length:\s*)\d+/im, (_, k) => k + te.encode(v + s.slice(bodyAt + body.length)).length);
@@ -962,7 +974,7 @@ export function bytesToB64(b) {
 }
 
 // --- base64
-det((s) => {
+det((s, ctx) => {
   const compact = s.replace(/\s+/g, '');
   if (compact.length < 8 || !/^[A-Za-z0-9+/_-]+={0,2}$/.test(compact)) return null;
   const bytes = b64ToBytes(compact);
@@ -972,7 +984,8 @@ det((s) => {
   const magic = sniff(bytes);
   const diverse = /[a-z]/.test(compact) && /[A-Z]/.test(compact) && /\d/.test(compact);
   let confidence;
-  if (magic) confidence = 0.86;
+  const fits = !magic && FIRST.some((f) => { try { return f(bytes, ctx); } catch { return false; } });
+  if (magic || fits) confidence = 0.86;
   else if (text) confidence = compact.length >= 16 ? 0.78 : (padded || diverse ? 0.6 : 0.3);
   else confidence = compact.length >= 20 && (diverse || padded) ? 0.5 : 0.1;
   if (/^\d+$/.test(compact) || /^[0-9a-f]+$/i.test(compact)) confidence = Math.min(confidence, 0.25);
@@ -1020,7 +1033,9 @@ const EMBED = [
   ['JWT', /\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]*/g],
   ['URL', /\bhttps?:\/\/[^\s"'<>)\]}]+/g],
   ['UUID', /\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/gi],
-  ['secret', /\b(?:sk-ant-[\w-]{20,}|gh[pousr]_[A-Za-z0-9]{36,}|github_pat_\w{40,}|AKIA[0-9A-Z]{16}|xox[baprs]-[\w-]{10,}|npm_[A-Za-z0-9]{36}|(?:sk|rk)_(?:live|test)_[A-Za-z0-9]{16,})\b/g],
+  ['secret', secretsAnywhere()],
+  ['PASETO', /\bv[1-4]\.(?:local|public)\.[A-Za-z0-9_-]{20,}(?:\.[A-Za-z0-9_-]+)?/g],
+  ['one-time code link', /\botpauth:\/\/[^\s"'<>]+/g],
   ['SSH key', /\bssh-(?:ed25519|rsa) AAAA[A-Za-z0-9+/]{40,}={0,2}/g],
   ['date', /\b\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})\b/g],
   ['timestamp', /(?<![\w.])1[5-9]\d{8}(?:\d{3})?(?![\w.])/g],
@@ -1080,7 +1095,7 @@ function textNode(s, depth) {
 // ---------- several values in one paste ----------
 // Whitespace is often part of one value (wrapped base64, spaced hex, cron, JSON), so a paste is split only when
 // every piece is a complete value by itself and nothing better explains the whole.
-const COMPLETE = new Set(['jwt', 'jwe', 'url', 'json', 'secret', 'datauri', 'curl', 'auth', 'ip', 'date', 'ulid', 'timestamp', 'snowflake', 'sshkey', 'traceparent', 'xray', 'custom']);
+const COMPLETE = new Set(['jwt', 'jwe', 'url', 'json', 'secret', 'datauri', 'curl', 'auth', 'ip', 'date', 'ulid', 'timestamp', 'snowflake', 'sshkey', 'traceparent', 'xray', 'custom', 'paseto', 'otpauth']);
 const LOOSE_WHOLE = new Set(['hex', 'base64', 'base32', 'url', 'query', 'percent', 'escaped', 'entities', 'number', 'text']);
 const HEXISH = /^(?:0x)?(?:[0-9a-f]{2}){8,}$/i, B64ISH = /^[A-Za-z0-9+/_-]{14,}={0,2}$/;
 function bestOf(s, ctx) {
@@ -1180,7 +1195,7 @@ export function quickKind(s, ctx) {
 }
 
 // ---------- bytes ----------
-function sniff(b) {
+export function sniff(b) {
   const at = (sig, o = 0) => sig.every((x, i) => b[o + i] === x);
   if (at([0x1f, 0x8b])) return 'gzip';
   if (b.length > 2 && b[0] === 0x78 && [0x01, 0x5e, 0x9c, 0xda].includes(b[1]) && ((b[0] << 8) | b[1]) % 31 === 0) return 'zlib';
@@ -1364,6 +1379,11 @@ async function aBytes(bytes, depth, ctx, hint) {
       }
     } catch {}
     return mk({ kind: 'der', label: 'ASN.1 structure', confidence: 0.8, summary: humanBytes(bytes.length), fields: [size], text: derOutline(bytes, root).join('\n') });
+  }
+  for (const f of magic ? [] : FIRST) {
+    let n = null;
+    try { n = await f(bytes, ctx); } catch { /* not this format */ }
+    if (n) { n = mk(n); await expand(n, depth, ctx); return n; }
   }
   const bom = bytes[0] === 0xef && bytes[1] === 0xbb && bytes[2] === 0xbf;
   const text = tryText(bytes[0] === 0xef && bytes[1] === 0xbb && bytes[2] === 0xbf ? bytes.subarray(3) : bytes);

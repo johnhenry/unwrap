@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Unwrap</title>
-<meta name="claude:search" content="Unwrap is a decoder and editor for opaque strings. Paste a token, URL, certificate, base64 or hex blob, cron line, curl command or log line and it opens every layer nested inside. Change a buried value and it rebuilds the whole string; compare two values; check signatures, certificates and hashes. Everything runs in the page. Looks like a pale green customs form with nested frames. Also known as a JWT decoder, base64 decoder, string identifier.">
+<meta name="claude:search" content="Unwrap is a decoder and editor for opaque strings. Paste a token, URL, certificate, base64 or hex blob, cron line, curl command or log line and it opens every layer nested inside. Change a buried value and it rebuilds the whole string; compare two values; check signatures, certificates and hashes. It can also mask the secrets in a text, in every layer, so it is safe to share, and list the secrets, tokens and IDs in a log or HAR file. Everything runs in the page. Looks like a pale green customs form with nested frames. Also known as a JWT decoder, base64 decoder, string identifier.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
 /* Layout: the sealed parcel on the left, its nested wrappings on the right, each layer framed inside the last. */
@@ -79,7 +79,7 @@ pre.wrap { white-space: pre-wrap; overflow-wrap: anywhere; }
 .pic { max-width: 100%; max-height: 320px; justify-self: start; border: 1px solid var(--rule); background: repeating-conic-gradient(#d4d9d5 0 25%, #fff 0 50%) 0 0 / 16px 16px; }
 #other { display: grid; gap: 8px; }
 #other[hidden] { display: none; }
-.sealed .copy { font-size: inherit; padding: inherit; }
+.sealed .copy { font-size: 16px; padding: 7px 11px; }
 .embedded #try, .embedded #samples, .embedded h1 + p { display: none; }
 .embedded #input { height: 112px; min-height: 60px; }
 .panel { background: var(--wash); padding: 12px; display: grid; gap: 10px; }
@@ -99,6 +99,29 @@ button.main:hover { text-decoration: underline; }
 .change .what { font: 500 14px/1.5 var(--mono); overflow-wrap: anywhere; }
 .side { display: grid; grid-template-columns: 58px minmax(0, 1fr); gap: 10px; font: 400 14px/1.5 var(--mono); overflow-wrap: anywhere; }
 .side > :first-child { font: 600 15px/1.45 var(--display); }
+.modes button[aria-pressed="true"] { background: var(--customs); color: var(--on-customs); border-color: var(--customs); }
+.report { margin: 0; padding: 0; list-style: none; }
+.report li { border-top: 1px solid var(--rule); padding: 7px 0; display: grid; gap: 1px; overflow-wrap: anywhere; }
+.report b { font: 700 17px/1.3 var(--display); }
+.report .where { font: 400 13px/1.5 var(--mono); color: var(--muted); }
+.report h2, .safe h2 { font: 700 24px/1.15 var(--display); margin: 0; }
+.safe textarea { height: 220px; min-height: 120px; }
+.check { display: flex; gap: 8px; align-items: baseline; color: var(--ink); font: 400 15px/1.4 var(--body); letter-spacing: 0; }
+.check input { accent-color: var(--customs); }
+#requests { display: none; }
+.nosave .save { display: none; }
+.devtools { display: grid; grid-template-columns: minmax(220px, 34%) minmax(0, 1fr); height: 100vh; font-size: 14px; }
+.devtools #requests { display: grid; grid-template-rows: auto minmax(0, 1fr); border-right: 1px solid var(--rule); min-width: 0; }
+.devtools #requests .row { padding: 8px; border-bottom: 1px solid var(--rule); }
+.devtools #requests input { flex: 1 1 100%; min-width: 0; }
+.devtools #list { margin: 0; padding: 0; list-style: none; overflow: auto; }
+.devtools #list button { display: grid; grid-template-columns: 3.6em 2.6em minmax(0, 1fr); gap: 6px; width: 100%; text-align: left; border: 0; border-bottom: 1px solid var(--rule); border-radius: 0; font: 400 12px/1.4 var(--mono); color: var(--ink); padding: 5px 8px; }
+.devtools #list button span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.devtools #list button[aria-pressed="true"] { background: var(--wash); box-shadow: inset 4px 0 var(--customs); }
+.devtools main { display: block; overflow: auto; margin: 0; padding: 12px 14px 40px; max-width: none; }
+.devtools .source { position: static; margin-bottom: 14px; }
+.devtools h1, .devtools .source > label, .devtools #clear, .devtools #pick, .devtools #compare, .devtools details.own { display: none; }
+.devtools #input { height: 84px; }
 details.own > summary { cursor: pointer; font: 600 16px/1.3 var(--display); color: var(--customs); }
 details.own > div { display: grid; gap: 10px; padding-top: 10px; }
 details.own textarea { height: 150px; min-height: 80px; font-size: 13px; border-width: 1px; }
@@ -124,7 +147,7 @@ details.own textarea { height: 150px; min-height: 80px; font-size: 13px; border-
 <main>
   <section class="source">
     <h1>Unwrap</h1>
-    <p class="lede">Paste any opaque string. Unwrap names it, opens whatever is packed inside, and lets you change a value and wrap it back up.</p>
+    <p class="lede">Paste any opaque string. Unwrap names it, opens whatever is packed inside, and lets you change a value and wrap it back up. It can also hide the secrets inside, so you can share the rest.</p>
     <label for="input">Contents</label>
     <textarea id="input" spellcheck="false" autocomplete="off" autocapitalize="off" placeholder="A token, URL, certificate, base64, hex, cron line, timestamp, curl command, log line…"></textarea>
     <div class="row">
@@ -133,6 +156,11 @@ details.own textarea { height: 150px; min-height: 80px; font-size: 13px; border-
       <button id="compare" type="button" aria-expanded="false" aria-controls="other">Compare with another</button>
       <input id="file" type="file" hidden>
       <span class="small" id="status" role="status"></span>
+    </div>
+    <div class="row modes" id="modes" role="group" aria-label="What to do with it">
+      <button type="button" data-mode="decode" aria-pressed="true">Decode</button>
+      <button type="button" data-mode="safe" aria-pressed="false">Make it safe to share</button>
+      <button type="button" data-mode="scan" aria-pressed="false">List secrets and IDs</button>
     </div>
     <div id="other" hidden>
       <label for="second">Second value</label>
@@ -146,6 +174,8 @@ details.own textarea { height: 150px; min-height: 80px; font-size: 13px; border-
         <p class="small">Teach Unwrap your ID types. Named groups in the pattern become fields, and <code>link</code> can use <code>{0}</code> or <code>{group}</code>. Saved in this browser only; the command line reads the same file.</p>
         <label for="formats">Formats, as JSON</label>
         <textarea id="formats" spellcheck="false"></textarea>
+        <label for="protos">Protobuf schema (.proto), for real field names</label>
+        <textarea id="protos" spellcheck="false" placeholder="syntax = &quot;proto3&quot;;&#10;message Order { string id = 1; }"></textarea>
         <div class="row"><button id="save-formats" type="button">Use these formats</button><span class="small" id="formats-status" role="status"></span></div>
       </div>
     </details>

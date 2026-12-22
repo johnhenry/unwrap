@@ -5,3 +5,4 @@ node_modules/
 mac/Unwrap.app/
 mac/Unwrap.iconset/
 mac/Resources/
+dist/
