@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Unwrap</title>
+<meta name="claude:search" content="Unwrap is a decoder and editor for opaque strings. Paste a token, URL, certificate, base64 or hex blob, cron line, curl command or log line and it opens every layer nested inside. Change a buried value and it rebuilds the whole string; compare two values; check signatures, certificates and hashes. It can also mask the secrets in a text, in every layer, so it is safe to share, and list the secrets, tokens and IDs in a log or HAR file. Everything runs in the page. Looks like a pale green customs form with nested frames. Also known as a JWT decoder, base64 decoder, string identifier.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+/* Layout: the sealed parcel on the left, its nested wrappings on the right, each layer framed inside the last. */
+:root {
+  color-scheme: light;
+  --paper: #e6eee7; --sheet: #f8fbf7; --ink: #14251c; --muted: #52665a;
+  --rule: #b4c6b8; --customs: #14683f; --on-customs: #f8fbf7;
+  --good: #14683f; --warn: #865300; --bad: #ae2633; --wash: #dbe8dd; --alert: #fbefd5;
+  --display: "Barlow Condensed", "Arial Narrow", sans-serif;
+  --body: "Barlow", system-ui, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --paper: #0f1913; --sheet: #17241c; --ink: #e2ede4; --muted: #9bb0a2;
+    --rule: #365040; --customs: #6fcb99; --on-customs: #0f1913;
+    --good: #6fcb99; --warn: #e9b65c; --bad: #ff8f93; --wash: #20332a; --alert: #342c18;
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --paper: #0f1913; --sheet: #17241c; --ink: #e2ede4; --muted: #9bb0a2;
+  --rule: #365040; --customs: #6fcb99; --on-customs: #0f1913;
+  --good: #6fcb99; --warn: #e9b65c; --bad: #ff8f93; --wash: #20332a; --alert: #342c18;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--paper); color: var(--ink); font: 400 16px/1.5 var(--body); }
+[hidden] { display: none !important; }
+main { max-width: 1360px; margin: 0 auto; padding: 28px 24px 64px; display: grid; grid-template-columns: minmax(300px, 5fr) minmax(0, 8fr); gap: 36px; align-items: start; }
+.source { position: sticky; top: 24px; display: grid; gap: 14px; min-width: 0; }
+h1 { font: 700 60px/.9 var(--display); letter-spacing: -.01em; margin: 0; color: var(--customs); }
+p { margin: 0; }
+.lede { max-width: 44ch; }
+label, .cap { font: 600 15px/1.2 var(--display); letter-spacing: .02em; color: var(--muted); }
+textarea { width: 100%; height: 34vh; min-height: 180px; resize: vertical; padding: 14px; border: 2px solid var(--customs); border-radius: 0; background: var(--sheet); color: var(--ink); font: 400 14px/1.55 var(--mono); overflow-wrap: anywhere; }
+.dragging textarea { background: var(--wash); border-style: dashed; }
+:focus-visible { outline: 3px solid var(--customs); outline-offset: 2px; }
+button { font: 600 16px/1.2 var(--display); color: var(--customs); background: transparent; border: 1px solid var(--rule); padding: 7px 11px; border-radius: 3px; cursor: pointer; }
+button:hover { background: var(--wash); border-color: var(--customs); }
+.row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.small { font-size: 14px; color: var(--muted); }
+.result { min-width: 0; display: grid; gap: 16px; }
+.route { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font: 600 27px/1.15 var(--display); margin: 0; padding: 0; list-style: none; }
+.route li + li::before { content: "›"; color: var(--muted); margin-right: 8px; }
+.route li:last-child { color: var(--customs); }
+.readas { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.layer { border: 1px solid var(--rule); border-left: 5px solid var(--customs); background: var(--sheet); min-width: 0; }
+.layer > summary { list-style: none; cursor: pointer; padding: 10px 14px; display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; }
+.layer > summary::-webkit-details-marker { display: none; }
+.layer > summary::before { content: "+"; font: 600 20px/1 var(--mono); color: var(--customs); width: .7em; }
+.layer[open] > summary::before { content: "−"; }
+.layer > summary:hover { background: var(--wash); }
+.name { font: 700 22px/1.2 var(--display); }
+.sum { color: var(--muted); min-width: 0; overflow-wrap: anywhere; }
+.via { margin-left: auto; font: 400 13px/1.4 var(--mono); color: var(--muted); overflow-wrap: anywhere; }
+.inside { padding: 0 14px 14px; display: grid; gap: 12px; }
+.inside > * { min-width: 0; }
+.warn { background: var(--alert); padding: 8px 12px; display: grid; gap: 4px; margin: 0; list-style: none; }
+.warn li::before { content: "! "; font-weight: 600; color: var(--warn); }
+dl { margin: 0; border-top: 1px solid var(--rule); }
+dl > div { display: grid; grid-template-columns: minmax(90px, 160px) minmax(0, 1fr) auto; gap: 12px; align-items: baseline; border-bottom: 1px solid var(--rule); padding: 5px 0; }
+dt { font: 600 15px/1.35 var(--display); color: var(--muted); overflow-wrap: anywhere; }
+dd { margin: 0; font: 400 14px/1.5 var(--mono); overflow-wrap: anywhere; white-space: pre-wrap; }
+.good { color: var(--good); } .warned { color: var(--warn); } .bad { color: var(--bad); }
+.note { font: 600 14px/1 var(--display); color: var(--warn); margin-left: 8px; }
+.more { display: block; font-size: 14px; padding: 2px 7px; margin: 4px 0; }
+.copy { font-size: 14px; padding: 2px 7px; }
+pre { margin: 0; padding: 12px; max-height: 360px; overflow: auto; background: var(--paper); font: 400 13px/1.55 var(--mono); }
+pre.wrap { white-space: pre-wrap; overflow-wrap: anywhere; }
+.k { color: var(--customs); } .n { color: var(--warn); }
+.swatch { height: 72px; border: 1px solid var(--rule); }
+.pic { max-width: 100%; max-height: 320px; justify-self: start; border: 1px solid var(--rule); background: repeating-conic-gradient(#d4d9d5 0 25%, #fff 0 50%) 0 0 / 16px 16px; }
+#other { display: grid; gap: 8px; }
+#other[hidden] { display: none; }
+.sealed .copy { font-size: 16px; padding: 7px 11px; }
+.embedded #try, .embedded #samples, .embedded h1 + p { display: none; }
+.embedded #input { height: 112px; min-height: 60px; }
+.panel { background: var(--wash); padding: 12px; display: grid; gap: 10px; }
+.panel textarea { height: 200px; min-height: 80px; border-width: 1px; font-size: 13px; }
+.panel textarea.key { height: 84px; }
+.panel input, .panel textarea { width: 100%; }
+input[type="text"] { padding: 8px 10px; border: 1px solid var(--customs); background: var(--sheet); color: var(--ink); font: 400 14px/1.4 var(--mono); }
+button.main { background: var(--customs); color: var(--on-customs); border-color: var(--customs); }
+button.main:hover { text-decoration: underline; }
+.outcome { margin: 0; padding: 0; list-style: none; display: grid; gap: 4px; overflow-wrap: anywhere; }
+.outcome b { font: 700 16px/1.3 var(--display); }
+.sealed { border: 2px solid var(--customs); background: var(--sheet); padding: 14px; display: grid; gap: 10px; }
+.sealed h2, .diff h2 { font: 700 24px/1.15 var(--display); margin: 0; text-wrap: balance; }
+.diff { display: grid; gap: 14px; }
+.change { display: grid; gap: 4px; border-top: 1px solid var(--rule); padding: 9px 0; }
+.change .where { color: var(--muted); font-size: 14px; }
+.change .what { font: 500 14px/1.5 var(--mono); overflow-wrap: anywhere; }
+.side { display: grid; grid-template-columns: 58px minmax(0, 1fr); gap: 10px; font: 400 14px/1.5 var(--mono); overflow-wrap: anywhere; }
+.side > :first-child { font: 600 15px/1.45 var(--display); }
+.modes button[aria-pressed="true"] { background: var(--customs); color: var(--on-customs); border-color: var(--customs); }
+.report { margin: 0; padding: 0; list-style: none; }
+.report li { border-top: 1px solid var(--rule); padding: 7px 0; display: grid; gap: 1px; overflow-wrap: anywhere; }
+.report b { font: 700 17px/1.3 var(--display); }
+.report .where { font: 400 13px/1.5 var(--mono); color: var(--muted); }
+.report h2, .safe h2 { font: 700 24px/1.15 var(--display); margin: 0; }
+.safe textarea { height: 220px; min-height: 120px; }
+.check { display: flex; gap: 8px; align-items: baseline; color: var(--ink); font: 400 15px/1.4 var(--body); letter-spacing: 0; }
+.check input { accent-color: var(--customs); }
+#requests { display: none; }
+.nosave .save { display: none; }
+.devtools { display: grid; grid-template-columns: minmax(220px, 34%) minmax(0, 1fr); height: 100vh; font-size: 14px; }
+.devtools #requests { display: grid; grid-template-rows: auto minmax(0, 1fr); border-right: 1px solid var(--rule); min-width: 0; }
+.devtools #requests .row { padding: 8px; border-bottom: 1px solid var(--rule); }
+.devtools #requests input { flex: 1 1 100%; min-width: 0; }
+.devtools #list { margin: 0; padding: 0; list-style: none; overflow: auto; }
+.devtools #list button { display: grid; grid-template-columns: 3.6em 2.6em minmax(0, 1fr); gap: 6px; width: 100%; text-align: left; border: 0; border-bottom: 1px solid var(--rule); border-radius: 0; font: 400 12px/1.4 var(--mono); color: var(--ink); padding: 5px 8px; }
+.devtools #list button span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.devtools #list button[aria-pressed="true"] { background: var(--wash); box-shadow: inset 4px 0 var(--customs); }
+.devtools main { display: block; overflow: auto; margin: 0; padding: 12px 14px 40px; max-width: none; }
+.devtools .source { position: static; margin-bottom: 14px; }
+.devtools h1, .devtools .source > label, .devtools #clear, .devtools #pick, .devtools #compare, .devtools details.own { display: none; }
+.devtools #input { height: 84px; }
+details.own > summary { cursor: pointer; font: 600 16px/1.3 var(--display); color: var(--customs); }
+details.own > div { display: grid; gap: 10px; padding-top: 10px; }
+details.own textarea { height: 150px; min-height: 80px; font-size: 13px; border-width: 1px; }
+.empty { border: 1px dashed var(--rule); padding: 28px; }
+@media (max-width: 820px) {
+  main { grid-template-columns: minmax(0, 1fr); padding: 20px 16px 48px; gap: 24px; }
+  .source { position: static; }
+  h1 { font-size: 48px; }
+  textarea { height: 170px; min-height: 120px; }
+  .route { font-size: 22px; }
+  .layer > summary { padding: 9px 10px; }
+  .inside { padding: 0 8px 10px; }
+  .layer .layer { border-right: 0; }
+  .inside > .layer { margin-right: -8px; }
+  .via { margin-left: 0; width: 100%; }
+  dl > div { grid-template-columns: minmax(0, 1fr) auto; gap: 0 10px; }
+  dt { grid-column: 1; } dd { grid-column: 1; }
+  dl .copy { grid-column: 2; grid-row: 1 / span 2; align-self: center; }
+}
+</style>
+</head>
+<body class="embedded devtools">
+<section id="requests" aria-label="Requests">
+  <div class="row"><input id="filter" type="text" placeholder="Filter by address" aria-label="Filter by address"><button id="scan-all" type="button">Check all requests</button><button id="forget" type="button">Clear list</button></div>
+  <ol id="list"></ol>
+</section>
+<main>
+  <section class="source">
+    <h1>Unwrap</h1>
+    <p class="lede">Paste any opaque string. Unwrap names it, opens whatever is packed inside, and lets you change a value and wrap it back up. It can also hide the secrets inside, so you can share the rest.</p>
+    <label for="input">Contents</label>
+    <textarea id="input" spellcheck="false" autocomplete="off" autocapitalize="off" placeholder="A token, URL, certificate, base64, hex, cron line, timestamp, curl command, log line…"></textarea>
+    <div class="row">
+      <button id="clear" type="button">Clear</button>
+      <button id="pick" type="button">Open a file</button>
+      <button id="compare" type="button" aria-expanded="false" aria-controls="other">Compare with another</button>
+      <input id="file" type="file" hidden>
+      <span class="small" id="status" role="status"></span>
+    </div>
+    <div class="row modes" id="modes" role="group" aria-label="What to do with it">
+      <button type="button" data-mode="decode" aria-pressed="true">Decode</button>
+      <button type="button" data-mode="safe" aria-pressed="false">Make it safe to share</button>
+      <button type="button" data-mode="scan" aria-pressed="false">List secrets and IDs</button>
+    </div>
+    <div id="other" hidden>
+      <label for="second">Second value</label>
+      <textarea id="second" spellcheck="false" autocomplete="off" autocapitalize="off" placeholder="Paste the value to compare against"></textarea>
+    </div>
+    <span class="cap" id="try">Try an example</span>
+    <div class="row" id="samples" role="group" aria-labelledby="try"></div>
+    <details class="own">
+      <summary>Your own formats</summary>
+      <div>
+        <p class="small">Teach Unwrap your ID types. Named groups in the pattern become fields, and <code>link</code> can use <code>{0}</code> or <code>{group}</code>. Saved in this browser only; the command line reads the same file.</p>
+        <label for="formats">Formats, as JSON</label>
+        <textarea id="formats" spellcheck="false"></textarea>
+        <label for="protos">Protobuf schema (.proto), for real field names</label>
+        <textarea id="protos" spellcheck="false" placeholder="syntax = &quot;proto3&quot;;&#10;message Order { string id = 1; }"></textarea>
+        <div class="row"><button id="save-formats" type="button">Use these formats</button><span class="small" id="formats-status" role="status"></span></div>
+      </div>
+    </details>
+    <p class="small">Everything runs in this page. What you paste, and any key you enter, is not sent anywhere or saved.</p>
+  </section>
+  <section class="result" id="result" aria-label="Decoded layers"></section>
+</main>
+<script type="module" src="requests.js"></script>
+</body>
+</html>

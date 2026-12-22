@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Unwrap</title>
-<meta name="claude:search" content="Unwrap is a decoder and editor for opaque strings. Paste a token, URL, certificate, base64 or hex blob, cron line, curl command or log line and it opens every layer nested inside. Change a buried value and it rebuilds the whole string; compare two values; check signatures, certificates and hashes. Everything runs in the page. Looks like a pale green customs form with nested frames. Also known as a JWT decoder, base64 decoder, string identifier.">
+<meta name="claude:search" content="Unwrap is a decoder and editor for opaque strings. Paste a token, URL, certificate, base64 or hex blob, cron line, curl command or log line and it opens every layer nested inside. Change a buried value and it rebuilds the whole string; compare two values; check signatures, certificates and hashes. It can also mask the secrets in a text, in every layer, so it is safe to share, and list the secrets, tokens and IDs in a log or HAR file. Everything runs in the page. Looks like a pale green customs form with nested frames. Also known as a JWT decoder, base64 decoder, string identifier.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
 <style>
@@ -80,7 +80,7 @@ pre.wrap { white-space: pre-wrap; overflow-wrap: anywhere; }
 .pic { max-width: 100%; max-height: 320px; justify-self: start; border: 1px solid var(--rule); background: repeating-conic-gradient(#d4d9d5 0 25%, #fff 0 50%) 0 0 / 16px 16px; }
 #other { display: grid; gap: 8px; }
 #other[hidden] { display: none; }
-.sealed .copy { font-size: inherit; padding: inherit; }
+.sealed .copy { font-size: 16px; padding: 7px 11px; }
 .embedded #try, .embedded #samples, .embedded h1 + p { display: none; }
 .embedded #input { height: 112px; min-height: 60px; }
 .panel { background: var(--wash); padding: 12px; display: grid; gap: 10px; }
@@ -100,6 +100,29 @@ button.main:hover { text-decoration: underline; }
 .change .what { font: 500 14px/1.5 var(--mono); overflow-wrap: anywhere; }
 .side { display: grid; grid-template-columns: 58px minmax(0, 1fr); gap: 10px; font: 400 14px/1.5 var(--mono); overflow-wrap: anywhere; }
 .side > :first-child { font: 600 15px/1.45 var(--display); }
+.modes button[aria-pressed="true"] { background: var(--customs); color: var(--on-customs); border-color: var(--customs); }
+.report { margin: 0; padding: 0; list-style: none; }
+.report li { border-top: 1px solid var(--rule); padding: 7px 0; display: grid; gap: 1px; overflow-wrap: anywhere; }
+.report b { font: 700 17px/1.3 var(--display); }
+.report .where { font: 400 13px/1.5 var(--mono); color: var(--muted); }
+.report h2, .safe h2 { font: 700 24px/1.15 var(--display); margin: 0; }
+.safe textarea { height: 220px; min-height: 120px; }
+.check { display: flex; gap: 8px; align-items: baseline; color: var(--ink); font: 400 15px/1.4 var(--body); letter-spacing: 0; }
+.check input { accent-color: var(--customs); }
+#requests { display: none; }
+.nosave .save { display: none; }
+.devtools { display: grid; grid-template-columns: minmax(220px, 34%) minmax(0, 1fr); height: 100vh; font-size: 14px; }
+.devtools #requests { display: grid; grid-template-rows: auto minmax(0, 1fr); border-right: 1px solid var(--rule); min-width: 0; }
+.devtools #requests .row { padding: 8px; border-bottom: 1px solid var(--rule); }
+.devtools #requests input { flex: 1 1 100%; min-width: 0; }
+.devtools #list { margin: 0; padding: 0; list-style: none; overflow: auto; }
+.devtools #list button { display: grid; grid-template-columns: 3.6em 2.6em minmax(0, 1fr); gap: 6px; width: 100%; text-align: left; border: 0; border-bottom: 1px solid var(--rule); border-radius: 0; font: 400 12px/1.4 var(--mono); color: var(--ink); padding: 5px 8px; }
+.devtools #list button span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.devtools #list button[aria-pressed="true"] { background: var(--wash); box-shadow: inset 4px 0 var(--customs); }
+.devtools main { display: block; overflow: auto; margin: 0; padding: 12px 14px 40px; max-width: none; }
+.devtools .source { position: static; margin-bottom: 14px; }
+.devtools h1, .devtools .source > label, .devtools #clear, .devtools #pick, .devtools #compare, .devtools details.own { display: none; }
+.devtools #input { height: 84px; }
 details.own > summary { cursor: pointer; font: 600 16px/1.3 var(--display); color: var(--customs); }
 details.own > div { display: grid; gap: 10px; padding-top: 10px; }
 details.own textarea { height: 150px; min-height: 80px; font-size: 13px; border-width: 1px; }
@@ -125,7 +148,7 @@ details.own textarea { height: 150px; min-height: 80px; font-size: 13px; border-
 <main>
   <section class="source">
     <h1>Unwrap</h1>
-    <p class="lede">Paste any opaque string. Unwrap names it, opens whatever is packed inside, and lets you change a value and wrap it back up.</p>
+    <p class="lede">Paste any opaque string. Unwrap names it, opens whatever is packed inside, and lets you change a value and wrap it back up. It can also hide the secrets inside, so you can share the rest.</p>
     <label for="input">Contents</label>
     <textarea id="input" spellcheck="false" autocomplete="off" autocapitalize="off" placeholder="A token, URL, certificate, base64, hex, cron line, timestamp, curl command, log line…"></textarea>
     <div class="row">
@@ -134,6 +157,11 @@ details.own textarea { height: 150px; min-height: 80px; font-size: 13px; border-
       <button id="compare" type="button" aria-expanded="false" aria-controls="other">Compare with another</button>
       <input id="file" type="file" hidden>
       <span class="small" id="status" role="status"></span>
+    </div>
+    <div class="row modes" id="modes" role="group" aria-label="What to do with it">
+      <button type="button" data-mode="decode" aria-pressed="true">Decode</button>
+      <button type="button" data-mode="safe" aria-pressed="false">Make it safe to share</button>
+      <button type="button" data-mode="scan" aria-pressed="false">List secrets and IDs</button>
     </div>
     <div id="other" hidden>
       <label for="second">Second value</label>
@@ -147,6 +175,8 @@ details.own textarea { height: 150px; min-height: 80px; font-size: 13px; border-
         <p class="small">Teach Unwrap your ID types. Named groups in the pattern become fields, and <code>link</code> can use <code>{0}</code> or <code>{group}</code>. Saved in this browser only; the command line reads the same file.</p>
         <label for="formats">Formats, as JSON</label>
         <textarea id="formats" spellcheck="false"></textarea>
+        <label for="protos">Protobuf schema (.proto), for real field names</label>
+        <textarea id="protos" spellcheck="false" placeholder="syntax = &quot;proto3&quot;;&#10;message Order { string id = 1; }"></textarea>
         <div class="row"><button id="save-formats" type="button">Use these formats</button><span class="small" id="formats-status" role="status"></span></div>
       </div>
     </details>
@@ -322,11 +352,13 @@ function querySpans(s, from, to) {
 const sealQuery = (s, [a, b, bare]) => splice(s, a, b, (v) => (bare ? '=' : '') + encodeURIComponent(v));
 
 // ---------- detectors (sync). Each returns a node, or null. ----------
-const D = [], B = [];
+const D = [], B = [], FIRST = [];
 /** Add a text detector: (text, ctx) => node | null. */
 const det = (fn) => D.push(fn);
 /** Add a detector for bytes that are not text: async (bytes, ctx, magic) => node | null. */
 const detBytes = (fn) => B.push(fn);
+/** The same, but asked before bytes are tried as text. */
+const detBytesFirst = (fn) => FIRST.push(fn);
 
 // --- secrets by prefix
 const SECRETS = [
@@ -356,7 +388,15 @@ const SECRETS = [
   [/^shp(at|ss|ca)_[a-f0-9]{32}$/, 'Shopify token'],
   [/^pypi-[\w-]{40,}$/, 'PyPI API token'],
   [/^dp\.(st|pt|ct|sa)\.[\w.-]{20,}$/, 'Doppler token'],
+  [/^xapp-[\w-]{20,}$/, 'Slack app token'],
+  [/^ya29\.[\w-]{20,}$/, 'Google OAuth token'],
+  [/^GOCSPX-[\w-]{20,}$/, 'Google client secret'],
+  [/^whsec_[A-Za-z0-9+/=]{20,}$/, 'Webhook signing secret'],
+  [/^AGE-SECRET-KEY-1[0-9A-Z]{50,}$/, 'age private key'],
+  [/^\d{8,10}:AA[\w-]{33}$/, 'Telegram bot token'],
 ];
+/** The same formats, found anywhere in a longer text. */
+const secretsAnywhere = () => new RegExp(`(?<![\\w-])(?:${SECRETS.map(([re]) => re.source.slice(1, -1).replace(/\((?!\?)/g, '(?:')).join('|')})(?![\\w-])`, 'g');
 det((s) => {
   if (s.length > 400 || /\s/.test(s)) return null;
   const hit = SECRETS.find(([re]) => re.test(s));
@@ -565,7 +605,8 @@ det((s) => {
 });
 
 // --- HTTP message / header block
-det((s) => {
+const OPENS = new Set(['jwt', 'jwe', 'paseto', 'secret', 'uuid', 'json', 'base64', 'traceparent', 'xray', 'saml', 'custom']);
+det((s, ctx) => {
   if (!s.includes('\n')) return null;
   const lines = s.split(/\r?\n/);
   let i = 0, start = null;
@@ -589,6 +630,7 @@ det((s) => {
     fields.push({ k, v });
     if (/^(authorization|proxy-authorization)$/i.test(k)) children.push({ label: k, input: `${k}: ${v}`, seal: splice(s, lineAt, lineEnd) });
     else if (/^(cookie|set-cookie|location|x-amzn-trace-id|traceparent|date|last-modified|expires|x-api-key)$/i.test(k)) children.push({ label: k, input: v, seal: splice(s, valueAt, lineEnd) });
+    else if (v.length >= 8 && OPENS.has(quickKind(v, ctx))) children.push({ label: k, input: v, seal: splice(s, valueAt, lineEnd) });
   }
   if (body) children.push({ label: 'body', input: body, seal: (v) => {
     const head = s.slice(0, bodyAt).replace(/^(content-length:\s*)\d+/im, (_, k) => k + te.encode(v + s.slice(bodyAt + body.length)).length);
@@ -1119,7 +1161,7 @@ function bytesToB64(b) {
 }
 
 // --- base64
-det((s) => {
+det((s, ctx) => {
   const compact = s.replace(/\s+/g, '');
   if (compact.length < 8 || !/^[A-Za-z0-9+/_-]+={0,2}$/.test(compact)) return null;
   const bytes = b64ToBytes(compact);
@@ -1129,7 +1171,8 @@ det((s) => {
   const magic = sniff(bytes);
   const diverse = /[a-z]/.test(compact) && /[A-Z]/.test(compact) && /\d/.test(compact);
   let confidence;
-  if (magic) confidence = 0.86;
+  const fits = !magic && FIRST.some((f) => { try { return f(bytes, ctx); } catch { return false; } });
+  if (magic || fits) confidence = 0.86;
   else if (text) confidence = compact.length >= 16 ? 0.78 : (padded || diverse ? 0.6 : 0.3);
   else confidence = compact.length >= 20 && (diverse || padded) ? 0.5 : 0.1;
   if (/^\d+$/.test(compact) || /^[0-9a-f]+$/i.test(compact)) confidence = Math.min(confidence, 0.25);
@@ -1177,7 +1220,9 @@ const EMBED = [
   ['JWT', /\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]*/g],
   ['URL', /\bhttps?:\/\/[^\s"'<>)\]}]+/g],
   ['UUID', /\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/gi],
-  ['secret', /\b(?:sk-ant-[\w-]{20,}|gh[pousr]_[A-Za-z0-9]{36,}|github_pat_\w{40,}|AKIA[0-9A-Z]{16}|xox[baprs]-[\w-]{10,}|npm_[A-Za-z0-9]{36}|(?:sk|rk)_(?:live|test)_[A-Za-z0-9]{16,})\b/g],
+  ['secret', secretsAnywhere()],
+  ['PASETO', /\bv[1-4]\.(?:local|public)\.[A-Za-z0-9_-]{20,}(?:\.[A-Za-z0-9_-]+)?/g],
+  ['one-time code link', /\botpauth:\/\/[^\s"'<>]+/g],
   ['SSH key', /\bssh-(?:ed25519|rsa) AAAA[A-Za-z0-9+/]{40,}={0,2}/g],
   ['date', /\b\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})\b/g],
   ['timestamp', /(?<![\w.])1[5-9]\d{8}(?:\d{3})?(?![\w.])/g],
@@ -1237,7 +1282,7 @@ function textNode(s, depth) {
 // ---------- several values in one paste ----------
 // Whitespace is often part of one value (wrapped base64, spaced hex, cron, JSON), so a paste is split only when
 // every piece is a complete value by itself and nothing better explains the whole.
-const COMPLETE = new Set(['jwt', 'jwe', 'url', 'json', 'secret', 'datauri', 'curl', 'auth', 'ip', 'date', 'ulid', 'timestamp', 'snowflake', 'sshkey', 'traceparent', 'xray', 'custom']);
+const COMPLETE = new Set(['jwt', 'jwe', 'url', 'json', 'secret', 'datauri', 'curl', 'auth', 'ip', 'date', 'ulid', 'timestamp', 'snowflake', 'sshkey', 'traceparent', 'xray', 'custom', 'paseto', 'otpauth']);
 const LOOSE_WHOLE = new Set(['hex', 'base64', 'base32', 'url', 'query', 'percent', 'escaped', 'entities', 'number', 'text']);
 const HEXISH = /^(?:0x)?(?:[0-9a-f]{2}){8,}$/i, B64ISH = /^[A-Za-z0-9+/_-]{14,}={0,2}$/;
 function bestOf(s, ctx) {
@@ -1521,6 +1566,11 @@ async function aBytes(bytes, depth, ctx, hint) {
       }
     } catch {}
     return mk({ kind: 'der', label: 'ASN.1 structure', confidence: 0.8, summary: humanBytes(bytes.length), fields: [size], text: derOutline(bytes, root).join('\n') });
+  }
+  for (const f of magic ? [] : FIRST) {
+    let n = null;
+    try { n = await f(bytes, ctx); } catch { /* not this format */ }
+    if (n) { n = mk(n); await expand(n, depth, ctx); return n; }
   }
   const bom = bytes[0] === 0xef && bytes[1] === 0xbb && bytes[2] === 0xbf;
   const text = tryText(bytes[0] === 0xef && bytes[1] === 0xbb && bytes[2] === 0xbf ? bytes.subarray(3) : bytes);
@@ -1890,6 +1940,8 @@ function setFormats(list) {
     return { ...d, re };
   });
 }
+/** Patterns of the formats people marked as secret. */
+const customSecrets = () => custom.filter((d) => d.secret);
 det((s) => {
   if (s.length > 4000) return null;
   for (const d of custom) {
@@ -1901,6 +1953,202 @@ det((s) => {
     return { kind: 'custom', label: d.name, confidence: 0.99, summary: d.description || short(s, 60), fields, warnings: d.secret ? ['Marked as secret in your formats. Do not share it.'] : [], children: groups.filter(([, v]) => v.length >= 8).map(([k, v]) => ({ label: k, input: v })) };
   }
   return null;
+});
+
+// Protocol Buffers with a schema: reads .proto text and decodes messages with their real field names.
+
+const SCALAR = { double: 1, float: 5, int32: 0, int64: 0, uint32: 0, uint64: 0, sint32: 0, sint64: 0, fixed32: 5, fixed64: 1, sfixed32: 5, sfixed64: 1, bool: 0, string: 2, bytes: 2 };
+const KNOWN = `syntax="proto3"; package google.protobuf;
+message Timestamp { int64 seconds = 1; int32 nanos = 2; } message Duration { int64 seconds = 1; int32 nanos = 2; }
+message Any { string type_url = 1; bytes value = 2; } message Empty {} message FieldMask { repeated string paths = 1; }
+message StringValue { string value = 1; } message BytesValue { bytes value = 1; } message BoolValue { bool value = 1; } message DoubleValue { double value = 1; } message FloatValue { float value = 1; }
+message Int32Value { int32 value = 1; } message Int64Value { int64 value = 1; } message UInt32Value { uint32 value = 1; } message UInt64Value { uint64 value = 1; }
+message Struct { map<string, Value> fields = 1; } message ListValue { repeated Value values = 1; } enum NullValue { NULL_VALUE = 0; }
+message Value { oneof kind { NullValue null_value = 1; double number_value = 2; string string_value = 3; bool bool_value = 4; Struct struct_value = 5; ListValue list_value = 6; } }`;
+
+/** Parse .proto text into { messages: Map(name -> { name, fields: Map(number -> field) }), enums: Map(name -> Map(number -> name)) }. */
+function parseProto(text, into = { messages: new Map(), enums: new Map() }) {
+  const src = text.replace(/"(?:\\.|[^"\\\n])*"?|'(?:\\.|[^'\\\n])*'?|\/\/[^\n]*|\/\*[\s\S]*?(?:\*\/|$)/g, (m) => (m[0] === '/' ? m.replace(/[^\n]/g, ' ') : m));
+  const toks = [...src.matchAll(/"(?:\\.|[^"\\\n])*"?|'(?:\\.|[^'\\\n])*'?|[A-Za-z_][\w.]*|\.[A-Za-z_][\w.]*|-?\d[\w.+-]*|[^\s\w]/g)].map((m) => ({ v: m[0], at: m.index }));
+  let i = 0, pkg = '';
+  const fail = (why) => { const at = toks[Math.min(i, toks.length - 1)]?.at ?? 0; throw new Error(`Line ${src.slice(0, at).split('\n').length} of the .proto file: ${why}`); };
+  const peek = () => toks[i]?.v, next = () => { if (i >= toks.length) { fail('it ends too early.'); } return toks[i++].v; };
+  const want = (v) => { if (peek() !== v) fail(`expected "${v}"${peek() ? ` but found "${peek()}"` : ''}.`); i++; };
+  const statement = () => { let d = 0; for (;;) { const v = next(); if (v === '{') d++; else if (v === '}') { if (!--d) { if (peek() === ';') i++; return; } } else if (v === ';' && !d) return; } };
+  const options = () => { const o = {}; if (peek() !== '[') return o; let d = 0; do { const v = next(); if (v === '[') d++; else if (v === ']') d--; else if (v === 'packed') { want('='); o.packed = next() === 'true'; } } while (d); return o; };
+  const enumeration = (scope) => {
+    const name = scope + next(), m = new Map(); want('{');
+    while (peek() !== '}') { if (peek() === 'option' || peek() === 'reserved') { statement(); continue; } if (peek() === ';') { i++; continue; } const k = next(); want('='); const n = Number(next()); options(); want(';'); if (!m.has(n)) m.set(n, k); }
+    i++; into.enums.set(name, m);
+  };
+  const message = (scope, given) => {
+    const name = given || scope + next(), fields = new Map(); into.messages.set(name, { name, fields });
+    if (name.split('.').length > 64) fail('messages are nested too deeply.');
+    const body = (depth = 0) => {
+      if (depth > 64) fail('oneof blocks are nested too deeply.');
+      want('{');
+      while (peek() !== '}') {
+        const v = peek();
+        if (v === ';') { i++; continue; }
+        if (v === 'message' && toks[i + 2]?.v === '{') { i++; message(`${name}.`); continue; }
+        if (v === 'enum' && toks[i + 2]?.v === '{') { i++; enumeration(`${name}.`); continue; }
+        if (v === 'oneof' && toks[i + 2]?.v === '{') { i += 2; body(depth + 1); continue; }
+        if (/^(option|reserved|extensions|extend)$/.test(v) && toks[i + 1]?.v !== '=') { statement(); continue; }
+        const f = { scope: name };
+        if (/^(repeated|optional|required)$/.test(v)) { i++; f.repeated = v === 'repeated'; }
+        if (peek() === 'map' && toks[i + 1]?.v === '<') { i += 2; f.key = next(); want(','); f.type = next(); want('>'); f.map = true; } else f.type = next();
+        const group = f.type === 'group';
+        f.name = next(); want('='); const n = Number(next());
+        if (!Number.isInteger(n) || n < 1) i--, fail(`"${f.name}" needs a field number.`);
+        if (group) { f.type = f.name; f.group = true; message(`${name}.`, `${name}.${f.name}`); } else { f.packed = options().packed; want(';'); }
+        fields.set(n, f);
+      }
+      i++;
+    };
+    body();
+  };
+  while (i < toks.length) {
+    const v = next();
+    if (v === 'package') { pkg = `${next()}.`; want(';'); } else if (v === 'message') message(pkg); else if (v === 'enum') enumeration(pkg);
+    else if (v === ';') continue; else if (/^(syntax|edition|import|option|service|extend)$/.test(v)) statement(); else { i--; fail(`did not expect "${v}".`); }
+  }
+  return into;
+}
+
+let schema = null, only = null;
+/** Use these .proto texts from now on. message: always decode as this one. Returns the message names. */
+function setSchemas(texts, { message } = {}) {
+  schema = null; only = null;
+  const list = [].concat(texts || []).filter((t) => t.trim());
+  if (!list.length) return [];
+  const made = parseProto(KNOWN); for (const t of list) parseProto(t, made);
+  const names = [...made.messages.keys()].filter((n) => !n.startsWith('google.protobuf.'));
+  if (!names.length) throw new Error('This .proto file defines no messages.');
+  if (message) { const hit = names.filter((n) => n === message || n.endsWith(`.${message}`)); if (hit.length !== 1) throw new Error(`${hit.length ? 'Several messages are' : 'No message is'} named "${message}". Choose from: ${(hit.length ? hit : names).join(', ')}.`); [only] = hit; }
+  schema = made; return names;
+}
+const find = (map, type, scope) => { // names resolve from the innermost scope outwards
+  if (type[0] === '.') return map.get(type.slice(1));
+  for (let s = scope; ; s = s.slice(0, Math.max(0, s.lastIndexOf('.')))) { const hit = map.get(s ? `${s}.${type}` : type); if (hit || !s) return hit; }
+};
+const fit = (b) => (b <= 9007199254740991n && b >= -9007199254740991n ? Number(b) : String(b));
+/** Decode bytes as one message. Returns { value, known, unknown }; throws when the bytes do not fit. */
+function decodeWith(sc, name, b, depth = 0) {
+  if (depth > 40) throw new Error('deep');
+  const msg = sc.messages.get(name), out = new Map(); let o = 0, known = 0, unknown = 0;
+  const take = (n) => { if (o + n > b.length) throw new Error('short'); const s = b.subarray(o, o + n); o += n; return s; };
+  const varint = () => { let v = 0n, s = 0n; for (let i = 0; i < 10; i++) { const x = take(1)[0]; v |= BigInt(x & 127) << s; if (x < 128) return BigInt.asUintN(64, v); s += 7n; } throw new Error('long'); };
+  const view = (n) => { const s = take(n); return new DataView(s.buffer, s.byteOffset, n); };
+  const scalar = (type) => {
+    switch (type) {
+      case 'bool': return varint() !== 0n;
+      case 'int32': return Number(BigInt.asIntN(32, varint())); case 'uint32': return Number(BigInt.asUintN(32, varint()));
+      case 'int64': return fit(BigInt.asIntN(64, varint())); case 'uint64': return fit(varint());
+      case 'sint32': case 'sint64': { const v = varint(); return fit((v >> 1n) ^ -(v & 1n)); }
+      case 'fixed32': return view(4).getUint32(0, true); case 'sfixed32': return view(4).getInt32(0, true); case 'float': return +view(4).getFloat32(0, true).toPrecision(7);
+      case 'fixed64': return fit(view(8).getBigUint64(0, true)); case 'sfixed64': return fit(view(8).getBigInt64(0, true)); default: return view(8).getFloat64(0, true);
+    }
+  };
+  const skip = (wire) => { if (wire === 0) varint(); else if (wire === 1) take(8); else if (wire === 5) take(4); else if (wire === 2) take(Number(varint())); else throw new Error('wire'); };
+  const inner = (type, bytes) => { const r = decodeWith(sc, type, bytes, depth + 1); known += r.known; unknown += r.unknown; return r.value; };
+  while (o < b.length) {
+    const tag = varint(), n = Number(tag >> 3n), wire = Number(tag & 7n), f = msg.fields.get(n);
+    if (n < 1 || n > 536870911) throw new Error('field');
+    if (!f || f.group) { unknown++; const from = o; skip(wire); out.set(`#${n}`, `h'${bytesToHex(b.subarray(from, o))}'`); continue; }
+    const isEnum = f.type in SCALAR ? null : find(sc.enums, f.type, f.scope), sub = f.type in SCALAR || isEnum ? null : find(sc.messages, f.type, f.scope);
+    const needs = f.map || sub ? 2 : isEnum ? 0 : SCALAR[f.type];
+    if (needs === undefined) throw new Error(`The type "${f.type}" is not in the .proto file.`);
+    const one = () => (isEnum ? (() => { const v = Number(BigInt.asIntN(32, varint())); return isEnum.get(v) ?? v; })() : scalar(f.type));
+    let v; known++;
+    if (f.map) {
+      const entry = { messages: new Map(sc.messages).set('*entry', { fields: new Map([[1, { name: 'key', type: f.key, scope: f.scope }], [2, { name: 'value', type: f.type, scope: f.scope }]]) }), enums: sc.enums };
+      const r = decodeWith(entry, '*entry', take(Number(varint())), depth + 1), m = out.get(f.name) || [];
+      if (r.unknown) throw new Error('entry');
+      m.push([String(r.value.key ?? (f.key === 'string' ? '' : f.key === 'bool' ? false : 0)), r.value.value ?? null]); out.set(f.name, m); m.map = true; continue;
+    }
+    if (wire === 2 && needs !== 2 && f.repeated) { const end = Number(varint()) + o; if (end > b.length) throw new Error('short'); const list = out.get(f.name) || []; while (o < end) list.push(one()); if (o !== end) throw new Error('packed'); out.set(f.name, list); continue; }
+    if (wire !== needs) throw new Error('wire');
+    if (needs === 2) { const part = take(Number(varint())); v = f.type === 'string' ? new TextDecoder('utf-8', { fatal: true }).decode(part) : f.type === 'bytes' ? `h'${bytesToHex(part)}'` : inner(sub.name, part); } else v = one();
+    if (f.repeated) { const list = out.get(f.name) || []; list.push(v); out.set(f.name, list); } else out.set(f.name, v);
+  }
+  let value = Object.fromEntries([...out].map(([k, v]) => [k, v?.map ? (v.map === true ? Object.fromEntries(v) : v) : v]));
+  if (name === 'google.protobuf.Timestamp') { const ms = Number(value.seconds ?? 0) * 1000 + Math.floor((value.nanos ?? 0) / 1e6); if (Math.abs(ms) < 8e15) value = new Date(ms).toISOString(); }
+  else if (name === 'google.protobuf.Duration') value = `${Number(value.seconds ?? 0) + (value.nanos ?? 0) / 1e9}s`;
+  else if (/^google\.protobuf\.\w+Value$/.test(name) && msg.fields.size === 1 && msg.fields.get(1).name === 'value') value = value.value ?? null;
+  return { value, known, unknown };
+}
+/** The message in the loaded schemas that fits these bytes best, or null. */
+function readWithSchema(b) {
+  if (!schema || b.length < 2) return null;
+  const framed = b.length > 5 && b[0] === 0 && new DataView(b.buffer, b.byteOffset).getUint32(1) === b.length - 5, body = framed ? b.subarray(5) : b;
+  const fits = [];
+  for (const name of only ? [only] : schema.messages.keys()) {
+    if (!only && name.startsWith('google.protobuf.')) continue;
+    try { const r = decodeWith(schema, name, body); if (r.known && (only || r.known > r.unknown * 2)) fits.push({ name, ...r }); } catch (e) { if (only && /is not in the/.test(e.message)) throw e; }
+  }
+  fits.sort((x, y) => x.unknown - y.unknown || y.known - x.known);
+  const [best] = fits; if (!best) return null;
+  // Readable text can pass for a tiny message, so a guess on text needs every field to be known and more than one of them.
+  if (!only && tryText(b) !== null && (best.unknown || best.known < 2)) return null;
+  return { ...best, framed, same: fits.filter((x) => x.unknown === best.unknown && x.known === best.known).slice(1) };
+}
+detBytesFirst((b, ctx) => {
+  const best = readWithSchema(b); if (!best) return null;
+  const { same, framed } = best, warnings = [];
+  if (same.length) warnings.push(`It also fits ${same.slice(0, 4).map((x) => x.name).join(', ')}. Name the message to be sure.`);
+  if (best.unknown) warnings.push(`${plural(best.unknown, 'field')} (shown as #number) ${best.unknown === 1 ? 'is' : 'are'} not in the .proto file.`);
+  return { kind: 'protobuf', label: `${framed ? 'gRPC message' : 'Protocol Buffers'}: ${best.name}`, confidence: 0.95, summary: `${plural(best.known, 'value')}, read with your schema`, fields: [{ k: 'Message', v: best.name }, { k: 'Size', v: humanBytes(b.length) }], json: best.value, children: jsonChildren(best.value, ctx), warnings };
+});
+
+// ---------- PASETO ----------
+det((s, ctx) => {
+  const m = s.match(/^v([1-4])\.(local|public)\.([\w-]+)(?:\.([\w-]+))?$/);
+  if (!m) return null;
+  const [, version, purpose, body, foot] = m, raw = b64ToBytes(body), footer = foot && tryText(b64ToBytes(foot) || new Uint8Array());
+  if (!raw || raw.length < 32) return null;
+  const fields = [{ k: 'Version', v: `${version}${+version < 3 ? ' (older; v3 and v4 replace it)' : ''}` }, { k: 'Purpose', v: purpose === 'local' ? 'local: encrypted with a shared key' : 'public: signed, readable by anyone' }], warnings = [], out = { kind: 'paseto', label: 'PASETO token', confidence: 0.97, fields, warnings, children: [] };
+  if (footer) fields.push({ k: 'Footer', v: footer });
+  let status = 'no expiry';
+  if (purpose === 'local') { warnings.push('The payload is encrypted and cannot be read without the key.'); return { ...out, summary: `v${version} · encrypted` }; }
+  const size = { 1: 256, 2: 64, 3: 96, 4: 64 }[version], text = raw.length > size ? tryText(raw.subarray(0, raw.length - size)) : null;
+  let claims = null; try { claims = JSON.parse(text); } catch { /* not JSON */ }
+  if (!claims || typeof claims !== 'object') return null;
+  for (const [c, k] of [['iss', 'Issuer'], ['sub', 'Subject'], ['aud', 'Audience'], ['jti', 'Token ID']]) if (claims[c] !== undefined) fields.push({ k, v: String(claims[c]) });
+  for (const [c, k] of [['iat', 'Issued'], ['nbf', 'Not before'], ['exp', 'Expires']]) {
+    const ms = Date.parse(claims[c]); if (!ms) continue;
+    const row = { k, v: `${new Date(ms).toISOString()} (${rel(ms, ctx.now)})` };
+    if (c === 'exp') { const over = ms < ctx.now; row.tone = over ? 'bad' : 'good'; status = `${over ? 'expired' : 'expires'} ${rel(ms, ctx.now)}`; if (over) warnings.push(`Expired ${rel(ms, ctx.now)}.`); }
+    if (c === 'nbf' && ms > ctx.now) { row.tone = 'warn'; warnings.push(`Not valid until ${rel(ms, ctx.now)}.`); }
+    fields.push(row);
+  }
+  fields.push({ k: 'Signature', v: `${size} bytes, not verified here` });
+  return { ...out, summary: `v${version} · signed · ${status}`, json: claims, children: jsonChildren(claims, ctx, new Set(['iat', 'nbf', 'exp'])) };
+});
+
+// ---------- otpauth (authenticator app links) ----------
+const B32 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
+function base32(s) { let bits = 0, n = 0; const out = []; for (const c of s.toUpperCase().replace(/[=\s-]/g, '')) { const i = B32.indexOf(c); if (i < 0) return null; bits = (bits << 5) | i; n += 5; if (n >= 8) { n -= 8; out.push((bits >> n) & 255); bits &= (1 << n) - 1; } } return new Uint8Array(out); }
+async function oneTimeCode(secret, counter, digits = 6, hash = 'SHA-1') {
+  const key = await crypto.subtle.importKey('raw', secret, { name: 'HMAC', hash }, false, ['sign']), msg = new DataView(new ArrayBuffer(8)); msg.setBigUint64(0, BigInt(counter));
+  const mac = new DataView(await crypto.subtle.sign('HMAC', key, msg.buffer)), at = mac.getUint8(mac.byteLength - 1) & 15;
+  return String((mac.getUint32(at) & 0x7fffffff) % 10 ** digits).padStart(digits, '0');
+}
+det((s, ctx) => {
+  const m = s.match(/^otpauth:\/\/(totp|hotp)\/([^?\s]*)\?(\S+)$/i);
+  if (!m) return null;
+  const q = new URLSearchParams(m[3]), type = m[1].toLowerCase(), key = base32(q.get('secret') || ''), warnings = ['The secret in this link makes valid sign-in codes forever. Never share it.'];
+  let label = m[2]; try { label = decodeURIComponent(label); } catch { /* as written */ }
+  const cut = label.indexOf(':'), issuer = q.get('issuer') || (cut > 0 ? label.slice(0, cut) : ''), digits = +(q.get('digits') || 6), period = +(q.get('period') || 30), alg = (q.get('algorithm') || 'SHA1').toUpperCase().replace(/^SHA-?/, 'SHA-');
+  const fields = [{ k: 'Account', v: label.slice(cut + 1).trim() || '(none)' }];
+  if (issuer) fields.unshift({ k: 'Issuer', v: issuer });
+  fields.push({ k: 'Code', v: `${digits} digits, ${type === 'totp' ? `new every ${period} seconds` : `counter ${q.get('counter') ?? '(missing)'}`}` }, { k: 'Hash', v: alg });
+  if (!key?.length) warnings.unshift('The secret is missing or not valid base32, so no app can use this link.');
+  else { fields.push({ k: 'Secret size', v: `${num(key.length * 8)} bits` }); if (key.length < 16) warnings.push('The secret is shorter than the 128 bits the standard asks for.'); }
+  return { kind: 'otpauth', label: 'One-time code link', confidence: 0.98, summary: [issuer, type.toUpperCase()].filter(Boolean).join(' · '), fields, warnings, enrich: async (n) => {
+    if (type !== 'totp' || !key?.length || !(digits >= 6 && digits <= 8) || !(period > 0) || !/^SHA-(1|256|512)$/.test(alg)) return;
+    const left = period - Math.floor(ctx.now / 1000) % period;
+    n.fields.push({ k: 'Code when opened', v: `${await oneTimeCode(key, Math.floor(ctx.now / 1000 / period), digits, alg)} (${plural(left, 'second')} left then)` });
+  } };
 });
 
 // Compare two analyzed trees layer by layer.
@@ -2076,12 +2324,569 @@ async function verifyHash(data, expected) {
   return { ok, alg, actual: got, detail: ok ? `${alg} matches.` : `${alg} does not match. This data hashes to ${got}` };
 }
 
+// Masks secrets anywhere in a text, including inside encoded layers, and wraps everything back up.
+// It rewrites text directly instead of using the decoded tree, because the tree stops after a set number of values.
+// When a layer holds a secret and cannot be rebuilt, the whole layer is masked.
+
+const DEEP = 9, ANY_SECRET = secretsAnywhere();
+const PLACEHOLDER = /^REDACTED-[A-Z0-9-]+-\d+$/;
+const snake = (k) => k.replace(/([a-z0-9])([A-Z])/g, '$1_$2').toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|[_\d]+$/g, '');
+const SENSITIVE = /(password|passwd|passphrase|passcode|secret|token|api_?key|sessid|sessionid|credentials?)$|(^|_)(pwd|jwt|pat|(secret|access|private|signing|encryption|master|account|shared|auth|license|subscription|service|admin|webhook|storage)_?key|authorization|cookie|session|session_id|sid|otp|totp|pin|cvv|cvc|csrf|xsrf|saml_?response|saml_?assertion|refresh|mnemonic|seed_phrase|secret_key_base)$|_pass$/;
+const IN_URL = /^(key|code|sig|signature|x_amz_signature|x_amz_credential|x_goog_signature|x_goog_credential|auth|pass|hmac)$/;
+const GROUP = /(^|_)(secrets|passwords|credentials|tokens|cookies|api_?keys)$/;
+const seenNames = new Map(); // the same few names come up on every line
+function isSensitive(key) { let v = seenNames.get(key); if (v === undefined) { v = SENSITIVE.test(snake(key)); if (seenNames.size > 5000) seenNames.clear(); seenNames.set(key, v); } return v; }
+// Values that follow a sensitive name without being a secret: words from messages, and references to a variable.
+const NOT_SECRET = /^(|true|false|null|nil|none|undefined|yes|no|on|off|is|was|has|not|must|the|a|an|and|or|for|expired|invalid|missing|required|empty|unknown|revoked|valid|ok|failed|bearer|basic|\*+|•+|x{3,}|\[?redacted\]?|\[?filtered\]?|\$\{[\w.:-]+\}|\$[A-Z_][A-Z0-9_]*|\{\{.*\}\}|<[\w -]+>|%[A-Z_]+%)$/i;
+
+/** Parse JSON text into spans, so one value can be replaced without touching any other byte. */
+function jsonAst(s) {
+  JSON.parse(s);
+  let i = 0;
+  const ws = () => { while (' \t\r\n'.includes(s[i]) && i < s.length) i++; };
+  const str = () => { const a = i++; while (s[i] !== '"') i += s[i] === '\\' ? 2 : 1; i++; return { t: 'str', a, b: i, v: JSON.parse(s.slice(a, i)) }; };
+  const val = () => {
+    ws(); const a = i;
+    if (s[i] === '"') return str();
+    if (s[i] === '{') {
+      const kids = []; i++; ws();
+      while (s[i] !== '}') { const k = str(); ws(); i++; const v = val(); kids.push({ k, v }); ws(); if (s[i] === ',') { i++; ws(); } }
+      i++; return { t: 'obj', a, b: i, kids };
+    }
+    if (s[i] === '[') { const kids = []; i++; ws(); while (s[i] !== ']') { kids.push({ v: val() }); ws(); if (s[i] === ',') { i++; ws(); } } i++; return { t: 'arr', a, b: i, kids }; }
+    while (i < s.length && !/[\s,\]}]/.test(s[i])) i++;
+    return { t: 'lit', a, b: i, v: s.slice(a, i) };
+  };
+  return val();
+}
+/** End of the JSON object or array that opens at i, or -1. */
+function jsonEnd(s, i, limit) {
+  let depth = 0, str = false;
+  for (let j = i; j < limit; j++) {
+    const c = s[j];
+    if (str) { if (c === '\\') j++; else if (c === '"') str = false; } else if (c === '"') str = true;
+    else if (c === '{' || c === '[') depth++;
+    else if ((c === '}' || c === ']') && !--depth) return j + 1;
+  }
+  return -1;
+}
+function tooDeep(s) { let d = 0, str = false; for (let i = 0; i < s.length; i++) { const c = s[i]; if (str) { if (c === '\\') i++; else if (c === '"') str = false; } else if (c === '"') str = true; else if (c === '{' || c === '[') { if (++d > 500) return true; } else if (c === '}' || c === ']') d--; } return false; }
+const luhn = (d) => { let n = 0; [...d].reverse().forEach((c, i) => { let x = +c; if (i % 2 && (x *= 2) > 9) x -= 9; n += x; }); return n % 10 === 0; };
+const mixed = (t) => /[a-z]/.test(t) && /[A-Z]/.test(t) && /\d/.test(t);
+
+/** Starts unpacking raw deflate data and reports whether it can be readable text. Much cheaper than a real
+ *  decompression stream, which matters because every long word in a log gets asked. */
+const LEN = [3, 4, 5, 6, 7, 8, 9, 10, 11, 13, 15, 17, 19, 23, 27, 31, 35, 43, 51, 59, 67, 83, 99, 115, 131, 163, 195, 227, 258], LEN_X = [0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3, 4, 4, 4, 4, 5, 5, 5, 5, 0];
+function table(lengths) { // canonical Huffman codes: "length:code" -> symbol
+  const count = new Array(16).fill(0), next = [0, 0], t = new Map(); for (const l of lengths) if (l) count[l]++;
+  for (let i = 2; i < 16; i++) next[i] = (next[i - 1] + count[i - 1]) << 1;
+  lengths.forEach((l, i) => { if (l) t.set((l << 16) | next[l]++, i); });
+  return t;
+}
+const FIXED = [table(Array.from({ length: 288 }, (_, i) => (i < 144 ? 8 : i < 256 ? 9 : i < 280 ? 7 : 8))), table(new Array(30).fill(5))];
+function mayInflate(b, want = 48) {
+  let at = 0, out = 0, odd = 0; const bit = () => { if (at >= b.length * 8) return -1e9; const v = (b[at >> 3] >> (at & 7)) & 1; at++; return v; };
+  const bits = (n) => { let v = 0; for (let i = 0; i < n; i++) v |= Math.max(0, bit()) << i; return at > b.length * 8 ? -1 : v; };
+  const symbol = (t) => { let c = 0; for (let l = 1; l < 16; l++) { const x = bit(); if (x < 0) return -1; c = (c << 1) | x; const s = t.get((l << 16) | c); if (s !== undefined) return s; } return -1; };
+  for (;;) {
+    const last = bit(), type = bits(2); let lit, dist;
+    if (last < 0 || type < 0 || type === 3) return false;
+    if (type === 0) { at = (at + 7) & ~7; const n = bits(16), m = bits(16); if (n < 0 || m < 0 || (n ^ 0xffff) !== m) return false; return true; }
+    if (type === 1) [lit, dist] = FIXED; else {
+      const hl = bits(5) + 257, hd = bits(5) + 1, hc = bits(4) + 4, cl = new Array(19).fill(0), all = [];
+      if (hl > 286 || hd > 30) return false;
+      for (let i = 0; i < hc; i++) cl[[16, 17, 18, 0, 8, 7, 9, 6, 10, 5, 11, 4, 12, 3, 13, 2, 14, 1, 15][i]] = bits(3);
+      const t = table(cl);
+      while (all.length < hl + hd) { const s = symbol(t); if (s < 0 || (s === 16 && !all.length)) return false; if (s < 16) all.push(s); else { const v = s === 16 ? all.at(-1) : 0; let n = s === 16 ? 3 + bits(2) : s === 17 ? 3 + bits(3) : 11 + bits(7); while (n--) all.push(v); } }
+      if (all.length !== hl + hd || !all[256]) return false;
+      lit = table(all.slice(0, hl)); dist = table(all.slice(hl));
+    }
+    for (;;) {
+      const s = symbol(lit); if (s < 0 || s > 285) return false;
+      if (s === 256) break;
+      if (s < 256) { out++; if ((s < 32 && s !== 9 && s !== 10 && s !== 13) || s === 127) odd++; } else {
+        const n = LEN[s - 257] + bits(LEN_X[s - 257]), d = symbol(dist); if (d < 0 || d > 29) return false;
+        const x = d < 4 ? 0 : (d >> 1) - 1, far = d < 4 ? d + 1 : ((2 + (d & 1)) << x) + 1 + bits(x); if (far > out) return false; out += n;
+      }
+      if (odd / out > 0.02 && odd) return false;
+      if (out >= want) return true;
+    }
+    if (last) return out > 0;
+  }
+}
+/** Rejects most binary data without the cost of a failed text decoding. */
+function printable(b) { let odd = 0; const n = Math.min(b.length, 256); for (let i = 0; i < n; i++) { const c = b[i]; if ((c < 32 && c !== 9 && c !== 10 && c !== 13) || c === 127 || c > 0xf4) odd++; } return odd <= n * 0.02 || (n < b.length && odd <= n * 0.05); }
+const UUID = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
+// First bytes that can open a map or list, or a protobuf field. Anything else is not worth a try.
+const PACKED = [[decodeMsgpack, (c) => (c >= 0x80 && c < 0xa0) || (c >= 0xdc && c <= 0xdf)], [decodeCbor, (c) => c >= 0x80 && c <= 0xdb], [(x) => { const p = decodeProtobuf(x); if (!p.texts) throw 0; return p.value; }, (c) => c > 7 && [0, 1, 2, 5].includes(c & 7)]];
+
+class Redactor {
+  constructor(opts) { this.opts = opts; this.last = performance.now(); this.names = new Map(); this.counts = {}; this.known = new Map(); this.index = new Map(); this.starts = new Set(); this.reset(); }
+  reset() { this.found = new Map(); this.dull = new Set(); this.unchecked = new Map(); this.pos = null; }
+  hide(value, what, at, keep = true) {
+    if (PLACEHOLDER.test(value)) return value;
+    if (this.quiet) return 'REDACTED-VALUE-0';
+    let name = this.names.get(value);
+    if (!name) {
+      const slug = what.replace(/\(.*\)/, '').toUpperCase().replace(/[^A-Z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 32).replace(/-$/, '') || 'VALUE';
+      this.counts[slug] = (this.counts[slug] || 0) + 1;
+      this.names.set(value, name = `REDACTED-${slug}-${this.counts[slug]}`);
+    }
+    if (keep && value.length >= 6 && !this.known.has(value)) {
+      this.known.set(value, what); // indexed by first six characters, then by length, longest first
+      this.starts.add(value.charCodeAt(0));
+      const p = value.slice(0, 6), by = this.index.get(p) || new Map();
+      if (!by.has(value.length)) { by.set(value.length, new Set()); this.index.set(p, new Map([...by].sort((a, b) => b[0] - a[0]))); }
+      this.index.get(p).get(value.length).add(value);
+    }
+    let f = this.found.get(name);
+    if (!f) this.found.set(name, f = { name, what, count: 0, where: at.join(' › '), paths: new Set(), positions: [] });
+    f.count++; if (f.paths.size < 1e5) f.paths.add(at.join(' › ')); if (this.pos !== null) f.positions.push(this.pos);
+    return name;
+  }
+  skip(value, why, at) {
+    if (this.quiet) return;
+    if (this.unchecked.has(value)) { this.unchecked.get(value).count++; return; }
+    this.unchecked.set(value, { why, length: value.length, start: value.slice(0, 6), count: 1, where: at.join(' › '), position: this.pos });
+  }
+
+  // ----- values whose meaning is known from their name
+  async named(v, key, at, inUrl) {
+    const t = v.trim();
+    if (NOT_SECRET.test(t) || PLACEHOLDER.test(t)) return v;
+    const k = snake(key);
+    if (/authorization$/.test(k)) return this.auth(v, at);
+    if (/cookie$/.test(k)) return this.cookies(v, at, /set_cookie$/.test(k));
+    if (/^eyJ[\w-]+\.[\w-]+\.[\w-]*$/.test(t)) return v.replace(t, await this.jwt(t, at));
+    if (/^(Bearer|Basic|Token|Digest)\s+\S/i.test(t)) return this.auth(v, at);
+    if (inUrl && k === 'code' && t.length < 6) return v;
+    const type = SECRETS.find(([re]) => re.test(t))?.[1];
+    return v.replace(t, () => this.hide(t, type || key, at));
+  }
+  async auth(v, at) {
+    const m = v.match(/^(\s*)([A-Za-z][\w-]*)(\s+)([\s\S]+?)(\s*)$/);
+    if (!m) return this.hide(v, 'authorization', at);
+    let [, a, scheme, gap, cred, z] = m;
+    if (PLACEHOLDER.test(cred)) return v;
+    if (/^basic$/i.test(scheme)) {
+      const t = tryText(b64ToBytes(cred) || new Uint8Array()), i = t ? t.indexOf(':') : -1;
+      if (i >= 0) { if (PLACEHOLDER.test(t.slice(i + 1)) || i === t.length - 1) return v; cred = bytesToB64(toBytes(t.slice(0, i + 1) + this.hide(t.slice(i + 1), 'password', [...at, 'Basic credentials']))); return a + scheme + gap + cred + z; }
+    }
+    if (/^eyJ[\w-]+\.[\w-]+\.[\w-]*$/.test(cred)) cred = await this.jwt(cred, at);
+    else cred = this.hide(cred, SECRETS.find(([re]) => re.test(cred))?.[1] || `${scheme} token`, at);
+    return a + scheme + gap + cred + z;
+  }
+  async cookies(v, at, set) {
+    const parts = v.split(/(;\s*)/);
+    for (let i = 0; i < parts.length; i += 2) {
+      if (set && i) break; // the rest of Set-Cookie is attributes
+      const e = parts[i].indexOf('=');
+      if (e < 0) { if (!set && parts[i].trim().length > 5 && parts.length === 1) parts[i] = this.hide(parts[i], 'cookie', at); continue; }
+      const name = parts[i].slice(0, e).trim(), val = parts[i].slice(e + 1);
+      if (!val || PLACEHOLDER.test(val)) continue;
+      parts[i] = parts[i].slice(0, e + 1) + (/^eyJ[\w-]+\.[\w-]+\.[\w-]*$/.test(val) ? await this.jwt(val, [...at, name]) : this.hide(val, 'cookie', [...at, name]));
+    }
+    return parts.join('');
+  }
+  /** A token without its signature is useless to a thief but its claims can still be read, so only the signature goes. */
+  async jwt(t, at, depth = 0) {
+    const p = t.split('.');
+    let head, body; try { head = tryText(b64ToBytes(p[0])); JSON.parse(head); body = tryText(b64ToBytes(p[1])); JSON.parse(body); if (head === null || body === null) throw 0; } catch { return this.hide(t, 'token', at); }
+    if (p.length !== 3 || depth > DEEP) return this.hide(t, 'encrypted token', at);
+    const clean = await this.clean(body, [...at, 'JWT'], depth + 1);
+    const b = clean === body ? p[1] : bytesToB64(toBytes(clean)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    return `${p[0]}.${b}.${p[2] && this.hide(p[2], 'signature', [...at, 'JWT'], false)}`;
+  }
+
+  // ----- containers
+  async query(q, at, depth) {
+    const out = [];
+    for (const seg of q.split('&')) {
+      const e = seg.indexOf('=');
+      if (e < 0) { out.push(await this.sweep(seg, at, depth + 1)); continue; }
+      const plus = (x) => { try { return decodeURIComponent(x.replace(/\+/g, ' ')); } catch { return x; } };
+      const raw = seg.slice(e + 1), k = plus(seg.slice(0, e)), n = snake(k), here = [...at, `?${k}`];
+      let v = raw; try { v = decodeURIComponent(raw); } catch { /* keep */ }
+      const c = isSensitive(k) || IN_URL.test(n) ? await this.named(v, k, here, true) : await this.clean(v, here, depth + 1);
+      out.push(seg.slice(0, e + 1) + (c === v ? raw : encodeURIComponent(c)));
+    }
+    return out.join('&');
+  }
+  async url(u, at, depth) {
+    const here = [...at, 'URL'];
+    if (/^https:\/\/(hooks\.slack\.com\/(services|workflows|triggers)|(\w+\.)?discord(app)?\.com\/api\/webhooks)\//.test(u)) { const i = u.indexOf('/', u.indexOf('/', 8) + 1) + 1; return PLACEHOLDER.test(u.slice(i)) ? u : u.slice(0, i) + this.hide(u.slice(i), 'webhook', here); }
+    const m = u.match(/^([a-z][a-z0-9+.-]*:\/\/)(?:([^/?#]*)@)?([^?#]*)(\?[^#]*)?(#.*)?$/i);
+    if (!m) return this.sweep(u, at, depth + 1, ['url']);
+    let [, scheme, user, path, q, hash] = m;
+    if (user !== undefined) {
+      const i = user.indexOf(':'), pw = i < 0 ? user : user.slice(i + 1);
+      let plain = pw; try { plain = decodeURIComponent(pw); } catch { /* keep */ }
+      if (i >= 0 ? pw && !NOT_SECRET.test(plain) : pw.length >= 16) user = user.slice(0, i + 1) + this.hide(plain, i < 0 ? 'token' : 'password', here);
+    }
+    path = await this.sweep(path, here, depth + 1, ['url']);
+    if (q) q = '?' + await this.query(q.slice(1), here, depth);
+    if (hash) hash = '#' + (/^#[^=&]+=/.test(hash) ? await this.query(hash.slice(1), here, depth) : await this.clean(hash.slice(1), here, depth + 1));
+    return scheme + (user === undefined ? '' : user + '@') + path + (q || '') + (hash || '');
+  }
+  async json(s, at, depth, base = null) {
+    // Reading a tree recurses, so one nested absurdly deep is read as plain text instead.
+    if (tooDeep(s)) return this.sweep(s, at, depth + 1, ['json']);
+    const edits = [], root = jsonAst(s);
+    const put = (n, v) => { if (v !== n.v) edits.push([n.a, n.b, JSON.stringify(v)]); };
+    const mark = (n) => { if (base !== null) this.pos = base + n.a; };
+    const walk = async (n, path, key, force) => {
+      const here = [...at, path];
+      if (n.t === 'str') { mark(n); put(n, force ? NOT_SECRET.test(n.v) ? n.v : await this.named(n.v, key || 'secret', here) : key && isSensitive(key) ? await this.named(n.v, key, here) : await this.clean(n.v, here, depth + 1)); return; }
+      if (n.t === 'lit') { if (key && (force || isSensitive(key)) && /^-?\d{4,}/.test(n.v)) { mark(n); edits.push([n.a, n.b, JSON.stringify(this.hide(n.v, key, here))]); } return; }
+      if (n.t === 'arr') { for (const [i, x] of n.kids.entries()) await walk(x.v, `${path}[${i}]`, key, force); return; }
+      const get = (k) => n.kids.find((x) => x.k.v === k)?.v;
+      const label = [get('name'), get('key')].find((x) => x?.t === 'str')?.v, jwk = get('kty')?.t === 'str';
+      for (const { k, v } of n.kids) {
+        const name = k.v, p = /^[A-Za-z_$][\w$]*$/.test(name) ? `${path}.${name}` : `${path}[${JSON.stringify(name)}]`;
+        mark(k); put(k, await this.sweep(name, [...at, path], depth + 1));
+        if (jwk && /^(d|p|q|dp|dq|qi|k)$/.test(name) && v.t === 'str') { mark(v); put(v, this.hide(v.v, 'private key', [...at, p])); continue; }
+        // { "name": "Cookie", "value": "…" }, as HAR files and many settings files write it
+        if (key && v.t === 'str' && /^(value|val)$/i.test(name) && isSensitive(key)) { await walk(v, p, key, force); continue; } // "password": { "value": "…" }
+        if (label !== undefined && /^value$/i.test(name) && v.t === 'str') { await walk(v, p, force ? 'cookie value' : label, force && !/^(name|key)$/.test(name)); continue; }
+        if (force && /^(name|key|domain|path|expires|sameSite|type|id)$/.test(name)) { await walk(v, p, null, false); continue; }
+        await walk(v, p, name, force || ((v.t === 'obj' || v.t === 'arr') && GROUP.test(snake(name))));
+      }
+    };
+    await walk(root, '$', null, false);
+    return edits.reverse().reduce((t, [a, b, v]) => t.slice(0, a) + v + t.slice(b), s);
+  }
+  /** Returns the bytes unchanged, new bytes, or null when they hold a secret and cannot be rebuilt. */
+  async bytes(b, at, depth) {
+    const magic = sniff(b);
+    if (depth > DEEP) return magic || tryText(b) !== null ? null : b;
+    const unzip = async (format, name) => {
+      const out = await inflate(b, format), c = await this.bytes(out, [...at, name], depth + 1);
+      return c === out ? b : c && deflate(c, format);
+    };
+    if (magic === 'gzip' || magic === 'zlib') { try { return await unzip(magic === 'gzip' ? 'gzip' : 'deflate', magic); } catch { this.skip(bytesToB64(b), `${magic} data that could not be opened`, at); return b; } }
+    if (magic === 'ASN.1 DER') { try { const k = der(b, 0).kids; if (k[0].tag === 2 && (k.length > 7 || k.some((x) => x.tag === 4))) return null; } catch { /* not a key */ } return b; }
+    const read = magic ? null : readWithSchema(b);
+    if (read) { const j = JSON.stringify(read.value); return await this.probe().json(j, at, depth + 1) === j ? b : null; }
+    const text = magic || !printable(b) ? null : tryText(b);
+    if (text !== null) { const c = await this.clean(text, at, depth + 1); return c === text ? b : toBytes(c); }
+    if (!magic && b.length >= 4) {
+      let raw = null; if (mayInflate(b)) try { raw = await inflate(b, 'deflate-raw'); } catch { /* no */ }
+      if (raw && tryText(raw) !== null) { const c = await this.bytes(raw, [...at, 'deflate'], depth + 1); return c === raw ? b : c && deflate(c, 'deflate-raw'); }
+      for (const [read, opens] of PACKED) {
+        if (!opens(b[0])) continue;
+        let v; try { v = read(b); } catch { continue; }
+        if (!v || typeof v !== 'object') continue;
+        const j = JSON.stringify(v), probe = this.probe();
+        if (await probe.json(j, at, depth + 1) !== j) return null;
+        return b;
+      }
+    }
+    // Readable runs inside any other file
+    const runs = (b.length > 4e6 ? '' : new TextDecoder('latin1').decode(b).replace(/[^\x20-\x7e]+/g, '\n')).split('\n').filter((x) => x.length > 7).join('\n');
+    if (runs && await this.probe().sweep(runs, at, DEEP) !== runs) return null;
+    if (magic && !/image/.test(magic)) this.skip(bytesToB64(b), `${magic}: its contents were not checked`, at);
+    return b;
+  }
+  /** A helper that only answers "is there a secret in here?" and reports nothing. */
+  probe() { const r = new Redactor(this.opts); r.known = this.known; r.index = this.index; r.starts = this.starts; r.quiet = true; return r; }
+
+  async blob(t, at, depth) {
+    if (this.dull.has(t) || UUID.test(t)) return t;
+    if (this.unchecked.has(t)) { this.unchecked.get(t).count++; return t; }
+    const hex = /^(0x)?[0-9a-f]+$/i.test(t), digits = t.replace(/^0x/i, '');
+    if (hex && digits.length % 2) return t;
+    const b = hex ? Uint8Array.from(digits.match(/../g), (x) => parseInt(x, 16)) : b64ToBytes(t);
+    if (!b) return t;
+    const here = [...at, hex ? 'hex' : 'base64'], c = await this.bytes(b, here, depth + 1);
+    if (c === null) return this.hide(t, 'encoded data', here);
+    if (c !== b) {
+      if (hex) { const h = bytesToHex(c); return (/^0x/i.test(t) ? t.slice(0, 2) : '') + (/[A-F]/.test(digits) ? h.toUpperCase() : h); }
+      let o = bytesToB64(c); if (/[-_]/.test(t) || (!/[+/=]/.test(t))) o = o.replace(/\+/g, '-').replace(/\//g, '_');
+      return t.endsWith('=') || (t.length % 4 === 0 && /[+/]/.test(t)) ? o : o.replace(/=+$/, '');
+    }
+    const plain = await this.sweep(t, at, depth + 1, ['blob']);
+    if (plain !== t) return plain;
+    if (!sniff(b) && tryText(b) === null && (hex ? digits.length >= 32 : t.length >= 20 && mixed(t) && (t.match(/[/]/g) || []).length < 4)) {
+      if (this.opts.strict) return this.hide(t, 'unknown value', at);
+      this.skip(t, 'a long random-looking value', at);
+    } else if (this.dull.size < 1e5) this.dull.add(t);
+    return t;
+  }
+
+  // ----- any text
+  /** Every place in s that needs a look: [start, end, async () => replacement]. */
+  spots(s, at, depth, without) {
+    const out = [], on = (n) => !without.includes(n);
+    const add = (a, b, go, rank = 5) => { if (b > a) out.push({ a, b, go, rank }); };
+    const each = (re, fn) => { for (const m of s.matchAll(re)) fn(m, m.index, m.index + m[0].length); };
+    /** Where an unquoted header value ends: at the quote that opened it (curl -H '…'), else at the line end. */
+    let lineEnd = -1;
+    const headerEnd = (from, keyAt) => {
+      if (from > lineEnd) { const br = /[\r\n]/g; br.lastIndex = from; lineEnd = br.exec(s)?.index ?? s.length; } // matches come in order
+      const q = s[keyAt - 1]; let e = lineEnd;
+      if (q === '"' || q === "'") { const z = s.indexOf(q, from); if (z >= 0 && z < e) e = z; if (s[e - 1] === '\\') e--; }
+      return e;
+    };
+    // Most strings are short and plain. Asking for a telltale character first saves nearly all of the work.
+    const has = (c) => s.includes(c), colon = has(':'), equals = has('='), dash = /(^|\s)-/.test(s);
+    if (has('REDACTED-')) each(/REDACTED-[A-Z0-9-]+-\d+/g, (m, a, b) => add(a, b, () => m[0], 0));
+    for (const [a, v] of this.seen(s)) add(a, a + v.length, () => this.hide(v, this.known.get(v), at), 1);
+    if (on('json') && (has('{') || has('['))) {
+      let fails = 0, spent = 0; // characters read for nothing; past a budget, only look a little way ahead
+      for (let i = s.search(/[{[]/); i >= 0 && i < s.length; i++) {
+        const c = s[i]; if (c !== '{' && c !== '[') { const n = s.slice(i, i + 65536).search(/[{[]/); if (n < 0) { i += 65535; continue; } i += n; }
+        if (!/^[{[]\s*(["{[]|-?\d)/.test(s.slice(i, i + 200))) continue;
+        const line = fails < 50 ? -1 : s.indexOf('\n', i), limit = Math.min(s.length, i + (spent > 4 * s.length + 1e6 ? 200 : 5e6), line < 0 ? Infinity : line), end = jsonEnd(s, i, limit);
+        if (end < 0) { fails++; spent += limit - i; continue; }
+        const a = i, part = s.slice(i, end);
+        try { JSON.parse(part); } catch { fails++; spent += end - i; continue; }
+        add(a, end, () => this.json(part, at, depth, depth ? null : a)); i = end - 1;
+      }
+    }
+    if (has('-----BEGIN ')) each(/-----BEGIN ([A-Z0-9 ]{0,40}PRIVATE KEY[A-Z ]{0,20})-----[\s\S]*?(?:-----END \1-----|$)/g, (m, a, b) => add(a, b, () => this.hide(m[0], 'private key', at), 1));
+    if (colon) each(/(?<![\w-])((?:proxy-)?authorization|(?:set-)?cookie)(\s*:\s*)(?=[^\s"'\\])/gi, (m, a, b) => { const e = headerEnd(b, a), v = s.slice(b, e); if (v) add(a, e, async () => m[0] + (/cookie/i.test(m[1]) ? await this.cookies(v, [...at, m[1]], /^set/i.test(m[1])) : await this.auth(v, [...at, m[1]])), 2); });
+    if (dash) each(/(?<=\s)(-b|--cookie)(\s+|=)(["'])([^"'\n]*=[^"'\n]*)\3/g, (m, a, b) => add(a, b, async () => m[1] + m[2] + m[3] + await this.cookies(m[4], [...at, 'Cookie']) + m[3], 2));
+    if (dash) each(/(?<=\s)(-u(?![a-z]+:\/\/)|-U|--user(?=[\s=])|--proxy-user)(\s*|=)(["']?)([^\s"':]+):([^\s"']+)\3/g, (m, a, b) => add(a, b, () => m[1] + m[2] + m[3] + m[4] + ':' + (NOT_SECRET.test(m[5]) || /^\/\//.test(m[5]) || /^\d+:\d+$/.test(`${m[4]}:${m[5]}`) ? m[5] : this.hide(m[5], 'password', [...at, m[1]])) + m[3], 2));
+    if (dash) each(/(?<![\w-])--?([A-Za-z][\w-]*)(\s+)(["']?)([^\s"'-][^\s"']*)\3/g, (m, a, b) => { if (isSensitive(m[1]) && !NOT_SECRET.test(m[4])) add(a, b, async () => m[0].slice(0, m[0].length - m[4].length - m[3].length) + await this.named(m[4], m[1], [...at, `--${m[1]}`]) + m[3], 2); });
+    // Other places a name and its value sit apart: CDATA, key="…" value="…", form-data parts, netrc and Dockerfiles.
+    const apart = (name, value, a, where) => { if (value && isSensitive(name) && !NOT_SECRET.test(value.trim()) && !PLACEHOLDER.test(value)) add(a, a + value.length, () => this.named(value, name, [...at, where]), 2); };
+    if (has('<![CDATA[')) each(/<((?:\w+:)?[A-Za-z][\w.-]{0,80})(?:\s[^<>]{0,200})?>\s*<!\[CDATA\[([\s\S]{0,4000}?)\]\]>/g, (m, a, b) => apart(m[1], m[2], b - 3 - m[2].length, `<${m[1]}>`));
+    if (has('value')) {
+      each(/\b(?:name|key)\s*=\s*(\\?["'])([\w.:[\]-]{1,80})\1[^<>\n]{0,200}?\bvalue\s*=\s*(\\?["'])([^"'<>\n\\]+)(?=\3)/g, (m, a, b) => apart(m[2], m[4], b - m[4].length, m[2]));
+      each(/\bvalue\s*=\s*(\\?["'])([^"'<>\n\\]+)\1[^<>\n]{0,200}?\b(?:name|key)\s*=\s*(\\?["'])([\w.:[\]-]{1,80})\3/g, (m, a) => apart(m[4], m[2], a + m[0].indexOf(m[1]) + m[1].length, m[4]));
+    }
+    if (has('form-data')) each(/form-data;[^\r\n]{0,100}?\bname="([^"\r\n]{1,80})"[^\r\n]{0,200}\r?\n(?:[\w-]{1,40}:[^\r\n]{0,200}\r?\n){0,4}\r?\n([^\r\n]+)/g, (m, a, b) => apart(m[1], m[2], b - m[2].length, m[1]));
+    if (has('password')) each(/(?<![\w-])(?:machine\s+\S+|default)(?:\s+(?:login|account)\s+\S+)*\s+password\s+(\S+)/g, (m, a, b) => apart('password', m[1], b - m[1].length, 'netrc'));
+    if (has('ENV') || has('ARG')) each(/^([ \t]*(?:ENV|ARG)[ \t]+([A-Za-z_]\w*)[ \t]+["']?)([^\s"'=]+)(?=["']?[ \t]*$)/gm, (m, a) => apart(m[2], m[3], a + m[1].length, m[2]));
+    if (has('</')) each(/<((?:\w+:)?[A-Za-z][\w.-]*)(?:\s[^<>]*)?>([^<]+)(?=<\/)/g, (m, a, b) => { if (isSensitive(m[1]) && !NOT_SECRET.test(m[2].trim())) add(a, b, async () => m[0].slice(0, m[0].length - m[2].length) + await this.named(m[2], m[1], [...at, `<${m[1]}>`]), 2); });
+    if (colon || equals) each(/(?<![\w.]|[\w.]-)([A-Za-z_][\w.-]{0,80})(\\*["'`]|&quot;)?([^\S\n]*(?:=>|:=|:(?!\/\/)|=)[^\S\n]*)(\\*["'`]|&quot;)?/g, (m, a, from) => {
+      if (!isSensitive(m[1]) || /authorization$|cookie$/i.test(m[1]) && !m[4]) return;
+      const q = m[4]; let e;
+      if (!q && s[from] === '=' && /={1,2}\s/y.test(s.slice(from, from + 3))) return; // "token === null" compares, it does not assign
+      // YAML block: "password: |" and the more deeply indented lines under it
+      if (!q && colon && /[:=]/.test(m[3]) && (s[from] === '|' || s[from] === '>')) {
+        const head = /[|>][+-]?\d?[ \t]*\r?\n/y; head.lastIndex = from;
+        if (head.test(s)) {
+          const line = s.slice(s.lastIndexOf('\n', a) + 1, a), own = line.length - line.trimStart().length, next = /([ \t]*)([^\r\n]*)(\r?\n|$)/y;
+          let first = -1, last = -1;
+          for (next.lastIndex = head.lastIndex; next.lastIndex < s.length;) {
+            const at0 = next.lastIndex, l = next.exec(s);
+            if (!l[2]) continue;
+            if (l[1].length <= own) break;
+            if (first < 0) first = at0 + l[1].length;
+            last = at0 + l[1].length + l[2].length;
+          }
+          if (first >= 0) add(first, last, () => this.hide(s.slice(first, last), m[1], [...at, m[1]]), 2);
+          return;
+        }
+      }
+      if (q) {
+        for (e = s.indexOf(q, from); e > 0 && q.length === 1 && s[e - 1] === '\\' && s[e - 2] !== '\\'; ) e = s.indexOf(q, e + 1);
+        if (e < 0) { e = s.indexOf('\n', from); if (e < 0) e = s.length; }
+      } else {
+        if (/[{[]/.test(s[from] || '')) return;
+        const rest = s.slice(from, from + 8000).match(/^[^\r\n]*/)[0], near = s.slice(Math.max(0, a - 80), a), br = near.lastIndexOf('\n'), start = br < 0 && a > 80 ? '-' : near.slice(br + 1); // never look back along a whole long line
+        // At the start of a line (.env, YAML) the value may hold spaces and punctuation; elsewhere it ends at the first one.
+        const whole = /^\s*(?:export\s+|set\s+|- )?$/i.test(start) && !m[2] && !/[\s&;,][\w.-]+=/.test(rest);
+        e = from + (whole ? rest.trimEnd().length : rest.match(/^(?:Bearer|Basic|Token)\s+[^\s,;&"'<>]+|^[^\s,;&"'`<>)\]}\\]*/i)[0].length);
+      }
+      const v = s.slice(from, e); if (!v || NOT_SECRET.test(v.trim())) return;
+      add(a, e, async () => s.slice(a, from) + await this.named(v, m[1], [...at, m[1]]), 3);
+    });
+    if (on('url') && has('://')) each(/(?<![\w+.-])[a-z][a-z0-9+.-]{1,30}:\/\/[^\s"'<>`\\]+/gi, (m, a) => { let u = m[0].replace(/[.,;:!]+$/, ''); if (/[)\]}]$/.test(u) && !/[([{]/.test(u)) u = u.replace(/[)\]}]+$/, ''); add(a, a + u.length, () => this.url(u, at, depth), 4); });
+    if (on('query') && equals && has('&')) each(/(?<![^\s"'(?])[\w.[\]%-]+=[^\s&"'<>]*(?:&[\w.[\]%-]+=[^\s&"'<>]*)+/g, (m, a, b) => add(a, b, () => this.query(m[0], at, depth), 4));
+    if (has('eyJ')) each(/(?<![\w-])eyJ[\w-]{6,}(?:\.[\w-]*){2}(?:(?:\.[\w-]*){2})?/g, (m, a, b) => add(a, b, () => this.jwt(m[0], at, depth), 4));
+    each(/(?<![\w-])v[1-4]\.(?:local|public)\.[\w-]{20,}(?:\.[\w-]+)?/g, (m, a, b) => add(a, b, () => this.hide(m[0], 'PASETO token', at), 4));
+    if (s.length >= 15) each(ANY_SECRET, (m, a, b) => { const what = SECRETS.find(([re]) => re.test(m[0]))?.[1]; if (!/publishable/.test(what)) add(a, b, () => this.hide(m[0], what || 'secret', at), 4); });
+    if (/bearer|basic/i.test(s)) each(/(?<![\w-])(Bearer|Basic)\s+([\w.~+/-]{8,}=*)/gi, (m, a, b) => { const c = m[2], basic = /^basic$/i.test(m[1]); if (basic ? (tryText(b64ToBytes(c) || new Uint8Array()) || '').includes(':') : /\d/.test(c) || c.length >= 24) add(a, b, () => this.auth(m[0], at), 4); });
+    for (const d of customSecrets()) each(/[^\s"'<>,;=()[\]{}]+/g, (m, a, b) => { if (d.re.test(m[0])) add(a, b, () => this.hide(m[0], d.name, at), 4); });
+    if (this.opts.personal) {
+      each(/(?<![\w.+-])[\w.+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+/g, (m, a, b) => add(a, b, () => this.hide(m[0], 'email', at), 4));
+      each(/(?<![\w.])(?:\d{1,3}\.){3}\d{1,3}(?![\w.]*\w)/g, (m, a, b) => { if (m[0].split('.').every((x) => +x < 256) && !/^(127\.|0\.0\.0\.0)/.test(m[0])) add(a, b, () => this.hide(m[0], 'ip address', at), 4); });
+      each(/(?<![\w.-])\d(?:[ -]?\d){12,18}(?![\w-])/g, (m, a, b) => { const d = m[0].replace(/\D/g, ''); if (/^[3-6]/.test(d) && luhn(d)) add(a, b, () => this.hide(m[0], 'card number', at), 4); });
+    }
+    if (on('percent') && has('%')) each(/[\w.~!*()+%/-]{6,}/g, (m, a, b) => { if (/%[0-9a-f]{2}/i.test(m[0])) add(a, b, async () => {
+      let d; try { d = decodeURIComponent(m[0]); } catch { d = null; }
+      const c = d === null ? null : await this.clean(d, at, depth + 1);
+      return c !== null && c !== d ? encodeURIComponent(c) : this.sweep(m[0], at, depth + 1, ['percent']);
+    }, 6); });
+    if (on('blob')) each(/(?<![\w+/-])(?:0x)?[A-Za-z0-9+/_-]{12,}={0,2}(?![\w+/-])/g, (m, a, b) => add(a, b, () => this.blob(m[0], at, depth), 7));
+    return out.sort((x, y) => x.a - y.a || y.b - x.b || x.rank - y.rank);
+  }
+  /** Where known secrets appear in s. Looks each position up by its first six characters, so thousands of secrets cost no more than one. */
+  seen(s) {
+    const out = [];
+    if (this.index.size) for (let i = 0; i + 6 <= s.length; i++) {
+      if (!this.starts.has(s.charCodeAt(i))) continue;
+      const by = this.index.get(s.slice(i, i + 6)); if (!by) continue;
+      for (const [n, set] of by) { const v = s.slice(i, i + n); if (set.has(v)) { out.push([i, v]); i += n - 1; break; } }
+    }
+    return out;
+  }
+  async sweep(s, at, depth, without = []) {
+    if (s.length < 4 || depth > DEEP * 3) return s;
+    if (s.length < 12 && !this.opts.personal && !customSecrets().length && !/[=:<%{[]/.test(s) && !this.seen(s).length) return s; // too short to hold anything
+    let out = '', end = 0;
+    for (const { a, b, go } of this.spots(s, at, depth, without)) {
+      if (b <= end) continue;
+      if (a < end) { out += await this.sweep(s.slice(end, b), at, depth + 1, without); end = b; continue; }
+      if (depth === 0) { this.pos = a; if (this.opts.tick && performance.now() - this.last > 50) { await this.opts.tick(a / s.length); this.last = performance.now(); } }
+      out += s.slice(end, a) + await go(); end = b;
+    }
+    return out + s.slice(end);
+  }
+  async clean(s, at, depth) {
+    if (depth > DEEP * 2) return this.hide(s, 'deeply nested data', at); // too many layers to look through, so none of it is kept
+    const t = s.trim();
+    if (/^[{["]/.test(t)) { try { JSON.parse(t); const i = s.indexOf(t); return s.slice(0, i) + await this.json(t, at, depth, depth ? null : i) + s.slice(i + t.length); } catch { /* not JSON */ } }
+    // Base64 broken over several lines
+    const flat = t.replace(/\s+/g, '');
+    if (/\n/.test(t) && flat.length >= 32 && /^[A-Za-z0-9+/_-]+={0,2}$/.test(flat) && !/[^\S\r\n]/.test(t)) {
+      const b = b64ToBytes(flat), was = this.pos;
+      if (b && (sniff(b) || tryText(b) !== null)) { if (!depth) this.pos = 0; const c = await this.blob(flat, at, depth); this.pos = was; if (c !== flat) return PLACEHOLDER.test(c) ? s.replace(t, c) : s.replace(t, c.match(new RegExp(`.{1,${t.search(/\s/)}}`, 'g')).join('\n')); }
+    }
+    return this.sweep(s, at, depth);
+  }
+}
+
+/** Mask secrets in a string or in bytes.
+ *  opts: { personal: also mask email, IPv4 and card numbers; strict: also mask long values that cannot be identified }.
+ *  Returns { value, found: [{ name, what, count, where, paths, positions }], unchecked, notes }. */
+async function redact(input, opts = {}) {
+  const r = new Redactor(opts); let value, before = -1;
+  // A secret found late may have appeared earlier without its name beside it, so go again until nothing new turns up.
+  for (let i = 0; i < 5 && r.known.size !== before; i++) {
+    before = r.known.size; r.reset();
+    value = typeof input === 'string' ? await r.clean(input, [], 0) : await r.bytes(input, [], 0);
+  }
+  if (value === null) throw new Error('This file holds a secret and cannot be rebuilt without it. Do not share it.');
+  if (typeof value === 'string') for (const [a, v] of r.seen(value).reverse()) value = value.slice(0, a) + r.names.get(v) + value.slice(a + v.length);
+  // The names of keys, cookies and parameters can be secrets themselves, so the report is masked like the text.
+  const mask = (s) => { s = String(s); if (r.names.has(s)) return r.names.get(s); for (const [a, v] of r.seen(s).reverse()) s = s.slice(0, a) + r.names.get(v) + s.slice(a + v.length); return s; };
+  const found = [...r.found.values()].map((f) => ({ ...f, where: mask(f.where), paths: [...f.paths].map(mask) })), unchecked = [...r.unchecked.values()].map((u) => ({ ...u, where: mask(u.where) })), notes = [];
+  if (found.some((f) => f.what === 'signature')) notes.push('Tokens lost their signature, so nobody can use them. Their claims can still be read.');
+  if (unchecked.length) notes.push(`${plural(unchecked.length, 'value')} could not be identified and ${unchecked.length === 1 ? 'was' : 'were'} left as is. Check ${unchecked.length === 1 ? 'it' : 'them'} before you share this.`);
+  const result = { value, found, unchecked, notes };
+  // For scan(): replaces the values masked here in any other text. Not enumerable, so it stays out of the JSON output.
+  return Object.defineProperties(result, { secrets: { value: [...r.names.keys()] }, mask: { value: mask } });
+}
+
+// Lists what a whole log or HAR file holds: exposed secrets, tokens and their state, IDs, addresses and the time it covers.
+
+const FIND = [
+  ['token', /(?<![\w-])eyJ[\w-]{6,}(?:\.[\w-]*){2}(?:(?:\.[\w-]*){2})?/g],
+  ['token', /(?<![\w-])v[1-4]\.(?:local|public)\.[\w-]{20,}(?:\.[\w-]+)?/g],
+  ['cert', /-----BEGIN CERTIFICATE-----[\s\S]*?-----END CERTIFICATE-----/g],
+  ['link', /\b(?:https?|otpauth):\/\/[^\s"'<>\\]+/g],
+  ['UUID', /(?<![\w-])[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}(?![\w-])/gi],
+  ['Trace ID', /(?<![\w-])00-[0-9a-f]{32}-[0-9a-f]{16}-[0-9a-f]{2}(?![\w-])/g],
+  ['Date', /(?<![\w-])\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}:\d{2}(?:[.,]\d+)?(?:Z|[+-]\d{2}:?\d{2})?/g],
+  ['Unix time', /(?<![\w.-])1[5-9]\d{8}(?:\d{3})?(?![\w.-])/g],
+  ['IP address', /(?<![\w.])(?:\d{1,3}\.){3}\d{1,3}(?![\w.]*\w)/g],
+  ['packed', /(?<![\w+/-])[A-Za-z0-9+/_-]{24,}={0,2}(?![\w+/-])/g],
+];
+const TOKENS = { jwt: 'JSON Web Token', jwe: 1, paseto: 1, cert: 1, saml: 1, otpauth: 1 };
+const IDS = { uuid: 'UUID', traceparent: 'Trace ID', ip: 'IP address' };
+const OPEN_AT_MOST = 4000;
+
+/** The requests of a HAR file, or null when this is not one. */
+function harRequests(text) {
+  if (!/^\s*\{/.test(text) || !/"entries"\s*:/.test(text)) return null;
+  let h; try { h = JSON.parse(text); } catch { return null; }
+  if (!Array.isArray(h?.log?.entries)) return null;
+  const head = (list) => (list || []).map((x) => `${x.name}: ${x.value}`).join('\n');
+  return h.log.entries.map((e, i) => {
+    const q = e.request || {}, a = e.response || {}; let where = q.url || '';
+    try { const u = new URL(q.url); where = u.host + u.pathname; } catch { /* as written */ }
+    return { n: i + 1, method: q.method || '?', status: a.status || 0, where, at: e.startedDateTime,
+      text: [q.url, head(q.headers), q.postData?.text, head(a.headers), a.content?.text].filter(Boolean).join('\n') };
+  });
+}
+
+/** opts: { now, personal }. Returns { kind, size, attention, tokens, ids, times, unopened }. */
+async function scan(text, opts = {}) {
+  const now = opts.now ?? Date.now(), har = harRequests(text), units = har || [{ text }];
+  const starts = [0]; if (!har) for (let i = text.indexOf('\n'); i >= 0; i = text.indexOf('\n', i + 1)) starts.push(i + 1);
+  const lineOf = (pos) => { let a = 0, b = starts.length - 1; while (a < b) { const m = (a + b + 1) >> 1; if (starts[m] <= pos) a = m; else b = m - 1; } return a + 1; };
+  const spots = (list) => [...new Set(list)].sort((a, b) => a - b);
+
+  const safe = await redact(text, { personal: opts.personal, tick: opts.tick }), attention = [];
+  // Nothing listed may hold a secret: not a path, not a claim, not an ID that is also somebody's password.
+  const mask = safe.mask, shown = har && harRequests(safe.value), buried = new Set();
+  for (const [kind, re] of FIND) if (/^(UUID|Trace ID|IP address)$/.test(kind)) for (const v of safe.secrets) for (const m of v.matchAll(re)) buried.add(m[0]);
+  const inHar = (path) => { const m = path.match(/^\$\.log\.entries\[(\d+)\]/); return m ? +m[1] + 1 : null; };
+  for (const f of safe.found) {
+    const at = spots(har ? f.paths.map(inHar).filter(Boolean) : f.positions.map(lineOf));
+    if (f.what === 'signature') continue; // tokens are listed below, with their state
+    attention.push({ level: 'secret', what: f.what, name: f.name, detail: mask(har ? f.where.replace(/^\$\.log\.entries\[\d+\]\.?/, '') : f.where === f.what ? '' : f.where), count: f.count, at });
+  }
+
+  const opened = new Map(), tokens = new Map(), ids = new Map(), secret = secretsAnywhere(); let first = Infinity, last = -Infinity, unopened = 0;
+  const id = (kind, value, at) => { let g = ids.get(kind); if (!g) ids.set(kind, g = new Map()); let x = g.get(value); if (!x) { if (g.size >= 2e5) return; g.set(value, x = { value, count: 0, at: [] }); } x.count++; if (x.at.length < 20 && x.at.at(-1) !== at) x.at.push(at); };
+  const time = (ms) => { if (ms > 946684800000 && ms < 4102444800000) { first = Math.min(first, ms); last = Math.max(last, ms); } };
+  for (const [i, unit] of units.entries()) {
+    const t = unit.text; if (unit.at) time(Date.parse(unit.at));
+    const taken = new Uint8Array(t.length);
+    for (const [kind, re] of FIND) {
+      for (const m of t.matchAll(re)) {
+        const a = m.index, v = kind === 'link' ? m[0].replace(/[.,;:)\]}]+$/, '') : m[0], at = har ? i + 1 : lineOf(a);
+        if (taken[a]) continue;
+        // IDs inside a link still count, so only the link's packed values are looked at through it
+        if (kind !== 'link') taken.fill(1, a, a + v.length);
+        if (kind === 'Date') { if (!har) time(Date.parse(v.replace(',', '.').replace(' ', 'T'))); continue; }
+        if (kind === 'Unix time') { if (!har) time(+v * (v.length === 10 ? 1000 : 1)); continue; }
+        if (kind === 'IP address' && v.split('.').some((x) => +x > 255)) continue;
+        if (/^(UUID|Trace ID|IP address)$/.test(kind)) { id(kind, v, at); continue; }
+        if (kind === 'link' && !/^otpauth/.test(v) && !/[?#]/.test(v)) continue;
+        if (kind === 'packed' && (/^[0-9a-f]+$/i.test(v) ? v.length % 2 : v.length % 4 === 1) || v.match(secret)?.[0] === v) continue;
+        let inside = opened.get(v);
+        if (!inside) {
+          if (opened.size >= OPEN_AT_MOST) { unopened++; continue; }
+          inside = [];
+          const tree = await analyze(v, { now, maxNodes: 40 });
+          (function walk(n, path) {
+            if (!n) return;
+            if (n.kind in TOKENS) inside.push({ key: n.input ?? v, kind: n.kind, label: n.label, summary: n.summary, path: path.join(' › '), who: n.fields.find((f) => /^(Subject|User|Account)$/.test(f.k))?.v, issues: n.warnings.filter((w) => /^Expired|^Not valid until|unsigned|not signed|private key/i.test(w)) });
+            else if (n.kind in IDS && path.length) inside.push({ id: IDS[n.kind], value: n.input });
+            n.children.forEach((c) => walk(c, [...path, n.label + (c.via && c.via !== 'decoded' && c.via !== 'inflated' ? ` ${c.via}` : '')]));
+          })(tree, []);
+          opened.set(v, inside);
+        }
+        for (const x of inside) {
+          if (x.id) { if (kind === 'packed') id(x.id, x.value, at); continue; }
+          let k = tokens.get(x.key); if (!k) tokens.set(x.key, k = { ...x, key: undefined, count: 0, at: [] });
+          k.count++; if (k.at.length < 1e5 && k.at.at(-1) !== at) k.at.push(at);
+        }
+      }
+    }
+  }
+  const list = [...tokens.values()].map(({ key, ...x }) => ({ ...x, summary: mask(x.summary), path: mask(x.path), who: x.who && mask(x.who), issues: x.issues.map(mask), at: spots(x.at) }));
+  // A signed token that has not expired still works for whoever reads the file.
+  for (const x of list) if (x.kind === 'jwt' && !x.issues.some((w) => /^Expired|unsigned|not signed/i.test(w))) attention.push({ level: 'secret', what: `${x.label}, not expired`, detail: [x.who, x.path && `inside ${x.path}`].filter(Boolean).join(' '), count: x.count, at: x.at });
+  return {
+    kind: har ? 'har' : 'text', size: har ? har.length : starts.length - (text.endsWith('\n') ? 1 : 0), unit: har ? 'request' : 'line',
+    requests: shown?.map(({ text: _, ...r }) => ({ ...r, method: mask(r.method), where: mask(r.where), at: r.at && mask(r.at) })),
+    attention: [...attention, ...list.flatMap((x) => x.issues.map((w) => ({ level: 'problem', what: x.label, detail: [x.who, w].filter(Boolean).join(': '), count: x.count, at: x.at })))],
+    tokens: list, unopened, unchecked: safe.unchecked.length,
+    ids: [...ids].flatMap(([kind, g]) => { const all = [...g.values()].filter((x) => !buried.has(x.value) && mask(x.value) === x.value).sort((a, b) => b.count - a.count); return !all.length ? [] : { kind, distinct: all.length, total: all.reduce((n, x) => n + x.count, 0), top: all.slice(0, 5).map((x) => ({ ...x, at: spots(x.at) })) }; }),
+    times: last >= first ? { first: new Date(first).toISOString(), last: new Date(last).toISOString() } : null,
+  };
+}
+/** "lines 3, 9 and 41 more" */
+function places(at, unit, max = 3) {
+  if (!at.length) return '';
+  const shown = at.slice(0, max).map(num).join(', '), more = at.length - max;
+  return `${unit}${at.length > 1 ? 's' : ''} ${shown}${more > 0 ? ` and ${num(more)} more` : ''}`;
+}
+const scanTitle = (r) => `${r.kind === 'har' ? 'HAR file' : 'Text'} · ${num(r.size)} ${plural(r.size, r.unit).split(' ').pop()}`;
+
 
 // ---------- page ----------
 const $ = (id) => document.getElementById(id);
 const el = (tag, cls, ...kids) => { const e = document.createElement(tag); if (cls) e.className = cls; e.append(...kids); return e; };
 const input = $('input'), result = $('result');
-let run = 0, timer, fileBytes = null;
+let run = 0, timer, fileBytes = null, bigText = null, mode = 'decode';
+const current = () => fileBytes ?? bigText ?? input.value;
 
 function say(msg) { $('status').textContent = msg; clearTimeout(say.t); say.t = setTimeout(() => { $('status').textContent = ''; }, 2500); }
 function copyButton(text, what, label = 'Copy') {
@@ -2129,7 +2934,7 @@ function editPanel(node, e) {
   if (e.signed) { let l; [key, l] = field('Key to sign the token again (optional): shared secret, PEM private key or JWK', 'textarea', 'key'); p.append(l, key); }
   p.append(el('div', 'row', button('Wrap it back up', async () => {
     try {
-      const before = fileBytes || input.value;
+      const before = current();
       const { value, notes } = await rewrap(node, text.value, { sign: key?.value.trim() ? signer(key.value) : undefined });
       if (typeof value !== 'string') { msg.replaceChildren(outcome([{ ok: false, detail: 'The rebuilt file is binary, so it cannot be shown here. Use the command line to edit it.' }])); return; }
       sealed = { before, value, notes, what: node.label };
@@ -2149,7 +2954,7 @@ function checkPanel(node, depth) {
     p.append(l, host, el('div', 'row', button('Check the certificates', attempt(async () => (await verifyChain(node.input, { host: host.value.trim() || undefined })).steps), 'main')));
   } else {
     const [hash, l] = field('Expected SHA-1, SHA-256, SHA-384 or SHA-512', 'input');
-    p.append(l, hash, el('div', 'row', button('Check the hash', attempt(async () => [await verifyHash(depth ? node.bytes ?? node.input : fileBytes || input.value, hash.value)]), 'main')));
+    p.append(l, hash, el('div', 'row', button('Check the hash', attempt(async () => [await verifyHash(depth ? node.bytes ?? node.input : current(), hash.value)]), 'main')));
   }
   p.append(msg);
   return p;
@@ -2217,7 +3022,44 @@ function setCompare(on) {
   $('other').hidden = !on; $('compare').setAttribute('aria-expanded', String(on));
   $('compare').textContent = on ? 'Stop comparing' : 'Compare with another';
   if (!on) $('second').value = '';
+  $('modes').hidden = on;
   show();
+}
+function setMode(m) { mode = m; for (const b of $('modes').children) b.setAttribute('aria-pressed', String(b.dataset.mode === m)); }
+const choice = { personal: false, strict: false };
+const tick = (mine, what) => async (part) => { say(`${what} ${Math.round(part * 100)}%`); await new Promise((r) => setTimeout(r)); if (mine !== run) throw new Error('stopped'); };
+const lineItem = (title, cls, ...rest) => el('li', '', el('span', '', el('b', cls, title)), ...rest.filter(Boolean).map((x) => el('span', 'where', x)));
+async function safeView(mine) {
+  const r = await redact(current(), { ...choice, tick: tick(mine, 'Checking') }), text = typeof r.value === 'string', total = r.found.reduce((n, f) => n + f.count, 0);
+  const check = (key, label) => { const c = el('input'); c.type = 'checkbox'; c.checked = choice[key]; c.onchange = () => { choice[key] = c.checked; show(); }; return el('label', 'check', c, label); };
+  const [out, l] = field('Safe version'); out.readOnly = true; if (text) out.value = r.value.length > 1e6 ? `${r.value.slice(0, 1e6)}\n… cut here; Copy gives all of it` : r.value;
+  const save = () => { const a = el('a'), name = (fileName || 'safe.txt').replace(/(\.[^.]*)?$/, (x) => `${fileName ? '-safe' : ''}${x}`); a.href = URL.createObjectURL(new Blob([r.value])); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); };
+  return el('div', 'sealed safe', el('h2', '', total ? `${plural(total, 'secret')} masked` : 'Nothing to mask was found'),
+    ...(total ? [] : [el('p', '', 'Read it through before you share it. Only secrets in a known format, or beside a name such as password or token, can be recognised.')]),
+    ...r.notes.map((n) => el('p', '', n)),
+    el('div', '', check('personal', 'Also mask email, IPv4 and card numbers'), check('strict', 'Also mask long values that cannot be identified')),
+    ...(text ? [l, out] : [el('p', '', 'This file is binary. Save it to get the safe version.')]),
+    el('div', 'row', ...(text ? [copyButton(r.value, 'the safe version', 'Copy safe version')] : []), button('Save as a file', save, 'save')),
+    el('ul', 'report', ...r.found.slice(0, 200).map((f) => lineItem(`${f.what}${f.count > 1 ? `, ${num(f.count)} times` : ''}`, '', f.name, f.where && `in ${f.where}`)),
+      ...r.unchecked.slice(0, 50).map((x) => lineItem('Not identified, left as is', 'warned', `${x.start}… (${num(x.length)} characters), ${x.why}`, x.where && `in ${x.where}`))));
+}
+function scanView(r) {
+  const req = (at) => (r.requests && at.length ? `${r.requests[at[0] - 1].method} ${r.requests[at[0] - 1].where}` : ''), out = el('div', 'diff');
+  const group = (title, items) => out.append(el('div', 'report', el('h2', '', title), el('ul', 'report', ...items.slice(0, 200), ...(items.length > 200 ? [el('li', 'small', `${num(items.length - 200)} more. The command line lists all of them.`)] : []))));
+  const spot = (at) => [places(at, r.unit), req(at)].filter(Boolean).join(' · ');
+  out.append(el('p', 'small', scanTitle(r) + (r.times ? ` · ${r.times.first} to ${r.times.last}` : '')));
+  group(r.attention.length ? `Needs attention: ${num(r.attention.length)}` : 'Nothing needs attention', r.attention.map((a) => lineItem(`${a.level === 'secret' ? 'Secret' : 'Problem'}: ${a.what}`, a.level === 'secret' ? 'bad' : 'warned', a.detail, spot(a.at))));
+  if (r.tokens.length) group(`Tokens and certificates: ${num(r.tokens.length)}`, r.tokens.map((t) => lineItem(t.label, '', [t.summary, t.who].filter(Boolean).join(' · '), t.path && `inside ${t.path}`, spot(t.at))));
+  for (const g of r.ids) group(`${g.kind}: ${num(g.distinct)} different, ${num(g.total)} in all`, g.top.map((x) => lineItem(x.value, '', `${plural(x.count, 'time')} · first on ${spot(x.at.slice(0, 1))}`)));
+  if (r.unopened) out.append(el('p', 'small', `${num(r.unopened)} packed values were not opened, because there are so many.`));
+  return out;
+}
+async function modeView(mine) {
+  const v = current();
+  if (!v.length) return el('p', 'empty', mode === 'safe' ? 'Paste something, or open a file, to get a version that is safe to share.' : 'Paste a log, or open a log or HAR file, to list the secrets, tokens and IDs in it.');
+  if (mode === 'safe') return safeView(mine);
+  if (typeof v !== 'string') return el('p', 'empty', 'This file is binary. Only text files can be listed.');
+  return scanView(await scan(v, { tick: tick(mine, 'Reading') }));
 }
 function diffView(d) {
   const rows = [], clip = (v) => (v === undefined ? '(absent)' : v.length > 400 ? `${v.slice(0, 340)} … (${v.length.toLocaleString()} characters)` : v);
@@ -2235,14 +3077,19 @@ function diffView(d) {
 async function show(as) {
   const mine = ++run;
   if (!$('other').hidden) {
-    const at = Date.now(), [x, y] = await Promise.all([analyze(fileBytes || input.value, { now: at }), analyze($('second').value, { now: at })]);
+    const at = Date.now(), [x, y] = await Promise.all([analyze(current(), { now: at }), analyze($('second').value, { now: at })]);
     if (mine === run) result.replaceChildren(x && y ? diffView(compareTrees(x, y)) : el('p', 'empty', 'Paste a value in both boxes to see only what differs, layer by layer.'));
     return;
   }
-  const tree = await analyze(fileBytes || input.value, { as });
+  if (mode !== 'decode') {
+    let view; try { view = await modeView(mine); } catch (e) { view = el('p', 'empty', e.message); }
+    if (mine === run) { result.replaceChildren(view); if (/%$/.test($('status').textContent)) say(''); }
+    return;
+  }
+  const tree = await analyze(current(), { as });
   if (mine !== run) return;
   if (!tree) {
-    result.replaceChildren(el('p', 'empty', 'Nothing to unwrap yet. Paste something, drop a file on the page, or pick an example.'));
+    result.replaceChildren(el('p', 'empty', emptyText));
     return;
   }
   const out = sealed ? [sealedNote()] : [];
@@ -2257,21 +3104,27 @@ async function show(as) {
   out.push(layer(tree, 0));
   result.replaceChildren(...out);
 }
-function load(text, keep) { clearTimeout(timer); fileBytes = null; if (!keep) sealed = null; input.value = text; input.scrollTop = 0; show(); }
+let fileName = '';
+if (window.top !== window) document.body.classList.add('nosave'); // pages shown inside another page may not save files
+const HINT = input.placeholder;
+let emptyText = 'Nothing to unwrap yet. Paste something, drop a file on the page, or pick an example.';
+function load(text, keep) { clearTimeout(timer); fileBytes = bigText = null; fileName = ''; input.placeholder = HINT; if (!keep) sealed = null; input.value = text; input.scrollTop = 0; show(); }
 async function openFile(f) {
   if (!f) return;
-  if (f.size > 8e6) { say('That file is over 8 MB. Try a smaller one.'); return; }
+  if (f.size > 20e6) { say('That file is over 20 MB. The command line can read it.'); return; }
   clearTimeout(timer);
   let bytes;
   try { bytes = new Uint8Array(await f.arrayBuffer()); } catch { say('That file could not be read.'); return; }
   let text = null; try { text = new TextDecoder('utf-8', { fatal: true }).decode(bytes); } catch {}
-  if (text !== null && !text.includes('\0')) load(text);
-  else { fileBytes = bytes; sealed = null; input.value = ''; show(); }
   say(`Opened ${f.name}`);
+  const plain = text !== null && !text.includes('\0'), big = plain && text.length > 5e5;
+  if (mode === 'decode' && $('other').hidden && plain && (big || harRequests(text))) setMode('scan');
+  if (plain && !big) { load(text); fileName = f.name; } else { fileBytes = plain ? null : bytes; bigText = plain ? text : null; sealed = null; input.value = ''; input.placeholder = `${f.name} is open`; fileName = f.name; show(); }
 }
 
 const typed = () => { clearTimeout(timer); timer = setTimeout(show, 120); };
-input.addEventListener('input', () => { fileBytes = null; sealed = null; typed(); });
+for (const b of $('modes').children) b.onclick = () => { setMode(b.dataset.mode); show(); };
+input.addEventListener('input', () => { fileBytes = bigText = null; fileName = ''; sealed = null; typed(); });
 $('second').addEventListener('input', typed);
 $('compare').onclick = () => { setCompare($('other').hidden); if (!$('other').hidden) $('second').focus(); };
 
@@ -2281,12 +3134,14 @@ let stored = null; try { stored = localStorage.getItem(STORE); } catch { /* stor
 $('formats').value = stored ?? EXAMPLE;
 function useFormats(text) { let list; try { list = text.trim() ? JSON.parse(text) : []; } catch (e) { throw new Error(`Not valid JSON: ${e.message}`); } setFormats(list); return list.length; }
 if (stored) try { useFormats(stored); } catch { /* shown again when they save */ }
+let protos = ''; try { protos = localStorage.getItem('unwrap-protos') || ''; setSchemas(protos); } catch { /* shown again when they save */ }
+$('protos').value = protos;
 $('save-formats').onclick = () => {
   const st = $('formats-status');
   try {
-    const n = useFormats($('formats').value); let kept = true;
-    try { localStorage.setItem(STORE, $('formats').value); } catch { kept = false; }
-    st.className = 'small'; st.textContent = `Using ${n} ${n === 1 ? 'format' : 'formats'}${kept ? '' : ' until you close this page'}.`; show();
+    const n = useFormats($('formats').value), m = setSchemas($('protos').value).length; let kept = true;
+    try { localStorage.setItem(STORE, $('formats').value); localStorage.setItem('unwrap-protos', $('protos').value); } catch { kept = false; }
+    st.className = 'small'; st.textContent = `Using ${n} ${n === 1 ? 'format' : 'formats'}${m ? ` and ${plural(m, 'protobuf message')}` : ''}${kept ? '' : ' until you close this page'}.`; show();
   } catch (e) { st.className = 'small bad'; st.textContent = e.message; }
 };
 $('clear').onclick = () => { load(''); input.focus(); };
@@ -2325,6 +3180,11 @@ const SAMPLES = [
   ['Certificate', () => "-----BEGIN CERTIFICATE-----\nMIIBvDCCAWOgAwIBAgIUPgXvvyZCTJ+gZk2ctfJvjBfRulswCgYIKoZIzj0EAwIw\nLTEVMBMGA1UEAwwMZXhhbXBsZS50ZXN0MRQwEgYDVQQKDAtVbndyYXAgRGVtbzAe\nFw0yNjEyMjIwOTQwNDVaFw0yOTAzMjYwOTQwNDVaMC0xFTATBgNVBAMMDGV4YW1w\nbGUudGVzdDEUMBIGA1UECgwLVW53cmFwIERlbW8wWTATBgcqhkjOPQIBBggqhkjO\nPQMBBwNCAAQB6i3u040qlIlWgWbHSSID8+x7AcRvL/7rQE8ccoYP+GT7DtGI+s0M\nOC06JhCgK5iSD9xepHBQVTWtO/La+BMxo2EwXzAdBgNVHQ4EFgQUIib0FdyODgXC\nTwBoX9A6kOCuN1cwDwYDVR0TAQH/BAUwAwEB/zAtBgNVHREEJjAkggxleGFtcGxl\nLnRlc3SCDiouZXhhbXBsZS50ZXN0hwR/AAABMAoGCCqGSM49BAMCA0cAMEQCIDSl\nUtOoyEC0FYn8KVHiG8yyZF69btkdlx8Dr6gvt+YjAiA++X3T4J5+cpF4tMSvnJ3G\n4k4TPdwx80t0gP0DKZ/SUQ==\n-----END CERTIFICATE-----\n"],
   ['Log line', () => `${new Date((now - 5400) * 1000).toISOString()} WARN refresh failed ip=10.0.0.12 req=f47ac10b-58cc-4372-a567-0e02b2c3d479 token=${sampleJwt}`],
   ['curl command', () => `curl -X POST 'https://api.example.test/v1/orders?limit=10' \\\n  -H 'Authorization: Bearer ${sampleJwt}' \\\n  -H 'Content-Type: application/json' \\\n  -d '{"sku":"A-118","ship_after":"2027-01-04T09:00:00Z"}'`],
+  ['Protobuf with a schema', () => { // used for now only, so an example never overwrites a schema you saved
+    const sample = 'syntax = "proto3";\nmessage Order { string id = 1; Status status = 2; repeated string skus = 3; }\nenum Status { NEW = 0; PAID = 1; }';
+    try { setSchemas([$('protos').value, sample]); } catch { setSchemas(sample); }
+    if (!$('protos').value.trim()) $('protos').value = sample;
+    return 'CglvcmRfODgxMjMQARoFQS0xMTgaBUItMjA3'; }],
   ['Cron line', () => '30 9 * * 1-5'],
   ['Hidden characters', () => 'pay\u200bpal.example.test'],
   ['SAML request', async () => `https://idp.example.test/sso?SAMLRequest=${encodeURIComponent(bytesToB64(await deflate(enc('<samlp:AuthnRequest xmlns:samlp="urn:oasis:names:tc:SAML:2.0:protocol" xmlns:saml="urn:oasis:names:tc:SAML:2.0:assertion" ID="_8e8dc5f69a98cc4c" Version="2.0" IssueInstant="' + new Date((now - 120) * 1000).toISOString() + '" Destination="https://idp.example.test/sso" AssertionConsumerServiceURL="https://app.example.test/acs"><saml:Issuer>https://app.example.test</saml:Issuer></samlp:AuthnRequest>'), 'deflate-raw')))}`],

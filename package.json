@@ -1,12 +1,18 @@
 {
   "name": "@johnhenry/unwrap",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
-  "description": "Name an opaque string, open every layer inside it, change what you find and wrap it back up.",
+  "description": "Name an opaque string, open every layer inside it, hide the secrets, change a value and wrap it back up.",
+  "keywords": ["decode", "jwt", "base64", "protobuf", "redact", "secrets", "har", "cli", "mcp"],
+  "author": "John Henry",
+  "license": "MIT",
+  "repository": { "type": "git", "url": "git+https://github.com/johnhenry/unwrap.git" },
+  "homepage": "https://github.com/johnhenry/unwrap#readme",
+  "bugs": "https://github.com/johnhenry/unwrap/issues",
   "type": "module",
   "bin": { "unwrap": "bin/unwrap.mjs" },
   "exports": { ".": "./src/index.mjs", "./render": "./src/render.mjs" },
-  "files": ["bin", "src/*.mjs", "README.md"],
+  "files": ["bin", "src/*.mjs", "!src/icons.mjs", "README.md"],
   "engines": { "node": ">=20" },
-  "scripts": { "test": "node --test", "build": "node build.mjs" }
+  "scripts": { "test": "node --test", "build": "node build.mjs", "release": "sh release.sh" }
 }

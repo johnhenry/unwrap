@@ -275,6 +275,8 @@ export function setFormats(list) {
     return { ...d, re };
   });
 }
+/** Patterns of the formats people marked as secret. */
+export const customSecrets = () => custom.filter((d) => d.secret);
 det((s) => {
   if (s.length > 4000) return null;
   for (const d of custom) {
