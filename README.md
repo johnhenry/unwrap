@@ -1,83 +1,67 @@
 # Unwrap
 
-Paste an opaque string. Unwrap names it, opens every layer packed inside it, and lets you change a buried value and wrap it all back up. It can also mask the secrets inside, or list the secrets, tokens and IDs in a whole log or HAR file.
+[![npm version](https://img.shields.io/npm/v/%40johnhenry%2Funwrap.svg)](https://www.npmjs.com/package/@johnhenry/unwrap)
+[![CI](https://github.com/johnhenry/unwrap/actions/workflows/ci.yml/badge.svg)](https://github.com/johnhenry/unwrap/actions/workflows/ci.yml)
+[![license](https://img.shields.io/npm/l/%40johnhenry%2Funwrap.svg)](LICENSE)
 
-It reads JWTs, base64, hex, gzip/zlib, URLs, JSON, cookies, curl commands, HTTP messages, certificates, SAML, SSH keys, protobuf (with or without your schema), PASETO, one-time code (`otpauth`) links, MessagePack, CBOR, ZIP files, stack traces, trace headers, UUIDs, timestamps, cron lines and more. No dependencies, and nothing you decode leaves your machine.
+Full documentation: [opensource.johnhenry.me/unwrap](https://opensource.johnhenry.me/unwrap/)
+
+Give Unwrap an opaque string. It names it, opens every layer packed inside it, and lets you change a buried value and wrap it all back up. It can also mask the secrets inside, or list the secrets, tokens and IDs in a whole log or HAR file.
+
+It reads JWTs, base64, hex, gzip, URLs, JSON, cookies, curl commands, HTTP messages, certificates, SAML, SSH keys, protobuf (with or without your schema), PASETO, one-time code links, MessagePack, CBOR, ZIP files, stack traces, UUIDs, timestamps, cron lines and [more](docs/api.md#kinds).
+
+Use it as a library, a command, an MCP server for agents, a web page, a browser extension or a Mac menu bar app. No dependencies, and nothing you decode leaves your machine.
+
+## Install
+
+```bash
+npm install @johnhenry/unwrap       # the library
+npm install -g @johnhenry/unwrap    # the unwrap command
+```
+
+Needs Node 26 or later. The library also runs in current browsers.
+
+A new package, never published under another name. The npm package called plain `unwrap` is an unrelated tool by someone else, so don't run `npx unwrap` unless this one is installed.
+
+## As a library
+
+```js
+import { analyze, setValue, redact } from '@johnhenry/unwrap';
+
+const tree = await analyze('https://app.example/cb?state=eyJ1c2VyIjoiYWRhIn0%3D');
+const json = tree.children[0].children[0];
+console.log(tree.kind, json.kind, json.json); // → url json { user: 'ada' }
+
+const changed = await setValue(tree, '$.user', 'grace');
+console.log(changed.value); // → https://app.example/cb?state=eyJ1c2VyIjoiZ3JhY2UifQ%3D%3D
+
+const safe = await redact('user=ada password=hunter2-Zebra');
+console.log(safe.value); // → user=ada password=REDACTED-PASSWORD-1
+```
+
+- [Getting started](docs/getting-started.md)
+- [API reference](docs/api.md), with types for TypeScript
+- [Hide and find secrets](docs/redact-and-scan.md)
+- [Examples](examples/README.md) you can run
+- [Limits](docs/limits.md)
 
 ## Command line
 
-Needs Node 20 or later.
-
 ```bash
-npm install -g @johnhenry/unwrap
-```
-
-From a copy of this repository, use `npm install -g --install-links .` instead.
-
-The package is `@johnhenry/unwrap`. The npm package called plain `unwrap` is an unrelated tool by someone else, so don't run `npx unwrap` unless this one is installed.
-
-```bash
-pbpaste | unwrap                                             # decode the clipboard
+pbpaste | unwrap                                             # decode the clipboard (Mac)
 unwrap '30 9 * * 1-5'                                        # or an argument
-pbpaste | unwrap --pick jwt                                  # print just the first token
-pbpaste | unwrap --json                                      # for scripts
-unwrap diff "$OLD" "$NEW"                                    # only what differs (or @file)
+unwrap diff "$OLD" "$NEW"                                    # only what differs
 pbpaste | unwrap set '$.return_to' https://example.test/     # change a value, rebuild the string
-pbpaste | unwrap verify --key-file public.pem                # check a token's signature
-unwrap verify -f chain.pem --host example.test               # check a certificate chain
-unwrap verify -f app.zip --hash sha256:…                     # check a file
 pbpaste | unwrap redact                                      # mask the secrets, in every layer
 unwrap scan app.log session.har                              # list secrets, expired tokens and IDs
-unwrap --proto order.proto --message Order "$PAYLOAD"        # protobuf with its field names
+claude mcp add unwrap -- unwrap mcp                          # offer it to an agent
 ```
 
-### Safe to share
-
-`unwrap redact` prints the text with its secrets masked and lists what it masked on standard error. A secret inside base64, gzip, a URL or JSON is masked there and the layers are rebuilt. The same secret always gets the same name, such as `REDACTED-PASSWORD-1`, so the text still makes sense. Tokens keep their readable claims and lose their signature.
-
-Add `--personal` to mask email, IPv4 and card numbers too, and `--strict` to mask long values that could not be identified.
-
-**It cannot recognise every secret.** It finds secrets in a known format, or beside a name such as `password` or `token`, including in tables, on the next line and in commands such as `mysql -p`. An ordinary word after `passwd`, or on the line below a name without a colon, is left alone. Read the result before you share it.
-
-### Whole files
-
-`unwrap scan` never prints a secret, only its kind and the line or request it is on. A signed token that has not expired counts as a secret. It exits with 1 when something needs attention.
-
-An edited token comes back unsigned unless you give its key with `--key-file` or `UNWRAP_KEY`. Exit codes: 0 fine; 1 values differ, a check failed or nothing was found; 2 wrong usage.
-
-### For agents (MCP)
-
-`unwrap mcp` serves five tools over standard input and output: `unwrap`, `compare`, `set_value`, `redact` and `scan`. They take no keys.
-
-```bash
-claude mcp add unwrap -- unwrap mcp
-```
-
-### Several values at once
-
-A paste that holds several complete values, such as two URLs or a list of UUIDs, is opened as a list. Whitespace that belongs to one value (wrapped base64, spaced hex, cron, JSON) is left alone. When it is unclear, such as two equal-length lines of hex, the paste is read as one value. Use `--split` or `--whole` to decide yourself, or the "Not right? Read it as" buttons on the page.
-
-## Your own formats
-
-Put a list in `~/.config/unwrap/formats.json`, or paste it under "Your own formats" on the page. Named groups become fields and are decoded in turn. `link` may use `{0}` for the whole match or `{group}`.
-
-```json
-[
-  {
-    "name": "Order ID",
-    "pattern": "^ord_(?<region>[a-z]{2})_(?<time>\\d{10})$",
-    "link": "https://admin.example.test/orders/{0}"
-  }
-]
-```
-
-### Protobuf schemas
-
-Put `.proto` files in `~/.config/unwrap/protos`, pass one with `--proto`, or paste it under "Your own formats" on the page.
+[Every command and option](docs/command-line.md), and the MCP tools.
 
 ## Web page
 
-`node build.mjs` writes `unwrap.html`: one file that works offline. **Make it safe to share** and **List secrets and IDs** do what `redact` and `scan` do.
+`npm run build` writes `unwrap.html`: one file that works offline. **Make it safe to share** and **List secrets and IDs** do what `redact` and `scan` do.
 
 ## Browser extension
 
@@ -93,18 +77,49 @@ In DevTools, open the **Unwrap** tab and reload the page. Pick a request to open
 
 Needs Xcode's command line tools. Open `mac/Unwrap.app`, then press Control-Option-U to unwrap the clipboard. It reads the clipboard only when you ask. macOS may ask you to allow that.
 
-## As a library
+## Adding a new format
 
-```js
-import { analyze, editable, rewrap, compareTrees, verifyJwt, redact, scan } from '@johnhenry/unwrap';
-```
+For your own program, a pattern in [`setFormats`](docs/formats.md#patterns) is usually enough. It costs one line and needs no change here. Write a detector when the value has to be calculated or unpacked.
 
-## Limits
+To add a format to Unwrap itself, follow one-time code links (`otpauth`) in `src/schema.mjs`:
 
-- Protobuf without its schema is a guess, and is labelled as one.
-- A certificate check covers signatures, dates and host name, not whether your system trusts the root.
-- Certificates, images and other binary layers can be read but not edited.
+1. **`src/formats.mjs` or `src/schema.mjs`**: a `det(…)` function that returns a layer or `null`. Decide the `confidence` with care: this is the part that isn't boilerplate. A format that claims too much hides better readings, so return early, and stay below the kinds it could be mistaken for.
+2. **`src/index.d.mts` and `docs/api.md`**: the new `kind`. A test fails if you forget.
+3. **A test** with a real value, and one with a value that only looks like it.
+4. **`npm run build`**, and commit the page and extension files it writes.
+
+## Security model
+
+Unwrap reads hostile text: pasted strings, tokens and logs. It is not a security boundary for letting people in, and masking is a help, not a promise.
+
+**What Unwrap guarantees:**
+
+- **What you decode is not sent anywhere.** No module in `src/` makes a request. The web page loads its fonts from Google when it is online; the extension, the Mac app, the command and the library load nothing.
+- **Pasted text is never run.** Decoded data is data: the page shows it as text, and the command line escapes terminal control codes (`safe` in `src/render.mjs`).
+- **Packed data cannot fill the memory.** `inflate` stops at 16 MB, and `analyze` stops at 120 values and 7 layers.
+- **A public key is never used as a shared secret.** `verifyJwt` refuses a token that asks for that.
+- **An edited token never keeps its old signature.** `setValue` and `rewrap` remove it, or sign again with the key you give.
+- **A scan report leaves out the secrets it recognised.** `scan` runs every line of it through `redact` first.
+
+**What is still yours:**
+
+- **Reading masked text before you share it.** `redact` finds known formats and values beside a telling name. It cannot recognise every secret.
+- **Deciding whom to trust.** `verifyJwt` checks the signature, not dates, issuer or audience. `verifyChain` does not check whether anyone trusts the root.
+- **Your own patterns and detectors.** They run on whatever people paste, and a careless pattern can take very long.
+- **What an agent sees.** Through MCP, what you decode reaches the agent and its model.
+
+[Privacy policy](PRIVACY.md)
+
+## Family
+
+Part of the [`@johnhenry`](https://opensource.johnhenry.me/) family. It depends on none of the others, and none depends on it.
+
+- **[Orrery](https://opensource.johnhenry.me/orrery/)** -- runs `analyze`, `setValue` and `redact` from the published package in your browser, so you can try them without installing anything.
 
 ## Working on it
 
-`npm test` runs the tests. Some of them call `openssl`, `ssh-keygen` and `zip`. [RELEASING.md](RELEASING.md) covers npm, the Chrome Web Store and the Mac app.
+`npm test` runs the tests, which also run every example in these documents. Some call `openssl`, `ssh-keygen` and `zip`. [AGENTS.md](AGENTS.md) has the rest, and [RELEASING.md](RELEASING.md) covers npm, the Chrome Web Store and the Mac app.
+
+## License
+
+[MIT](LICENSE)
