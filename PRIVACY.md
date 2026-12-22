@@ -2,7 +2,11 @@
 
 Last updated: 22 December 2026
 
-Unwrap does not collect or send any data. There are no accounts, analytics, cookies or outside services. Everything you give it is read on your own device.
+Unwrap does not collect or send any data. There are no accounts, analytics or cookies. Everything you give it is read on your own device.
+
+**Web page**
+
+- When you are online, `unwrap.html` loads its fonts from Google Fonts, which sees your IP address as with any web request. Nothing you paste is sent. The browser extension, Mac app and command line load nothing.
 
 **Browser extension**
 

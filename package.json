@@ -2,16 +2,69 @@
   "name": "@johnhenry/unwrap",
   "version": "0.2.0",
   "description": "Name an opaque string, open every layer inside it, hide the secrets, change a value and wrap it back up.",
-  "keywords": ["decode", "jwt", "base64", "protobuf", "redact", "secrets", "har", "cli", "mcp"],
+  "keywords": [
+    "decode",
+    "jwt",
+    "base64",
+    "protobuf",
+    "redact",
+    "secrets",
+    "har",
+    "cli",
+    "mcp"
+  ],
   "author": "John Henry",
   "license": "MIT",
-  "repository": { "type": "git", "url": "git+https://github.com/johnhenry/unwrap.git" },
-  "homepage": "https://github.com/johnhenry/unwrap#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/johnhenry/unwrap.git"
+  },
+  "homepage": "https://opensource.johnhenry.me/unwrap/",
   "bugs": "https://github.com/johnhenry/unwrap/issues",
   "type": "module",
-  "bin": { "unwrap": "bin/unwrap.mjs" },
-  "exports": { ".": "./src/index.mjs", "./render": "./src/render.mjs" },
-  "files": ["bin", "src/*.mjs", "!src/icons.mjs", "README.md"],
-  "engines": { "node": ">=20" },
-  "scripts": { "test": "node --test", "build": "node build.mjs", "release": "sh release.sh" }
+  "bin": {
+    "unwrap": "bin/unwrap.mjs"
+  },
+  "exports": {
+    ".": {
+      "types": "./src/index.d.mts",
+      "default": "./src/index.mjs"
+    },
+    "./render": {
+      "types": "./src/render.d.mts",
+      "default": "./src/render.mjs"
+    },
+    "./package.json": "./package.json"
+  },
+  "types": "./src/index.d.mts",
+  "sideEffects": [
+    "./src/core.mjs",
+    "./src/formats.mjs",
+    "./src/schema.mjs"
+  ],
+  "files": [
+    "bin",
+    "src/*.mjs",
+    "src/*.d.mts",
+    "!src/icons.mjs",
+    "CHANGELOG.md"
+  ],
+  "engines": {
+    "node": ">=26.0.0"
+  },
+  "scripts": {
+    "test": "node --test",
+    "typecheck": "tsc --noEmit --strict --target esnext --module nodenext types.test-d.mts",
+    "examples": "for f in examples/[0-9]*.mjs; do node \"$f\" || exit 1; done",
+    "example:01": "node examples/01-open-every-layer.mjs",
+    "example:02": "node examples/02-change-a-buried-value.mjs",
+    "example:03": "node examples/03-mask-secrets-before-sharing.mjs",
+    "example:04": "node examples/04-scan-a-log-in-ci.mjs",
+    "example:05": "node examples/05-teach-it-a-format.mjs",
+    "build": "node build.mjs",
+    "release": "sh release.sh"
+  },
+  "devDependencies": {
+    "typescript": "^5.9.3"
+  }
 }
