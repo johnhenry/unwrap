@@ -34,10 +34,13 @@ $('forget').onclick = forget;
 $('filter').oninput = () => { for (const { e, row } of seen) row.hidden = !wanted(e); };
 $('scan-all').onclick = async () => {
   const mine = ++turn; picked = null; sides.hidden = true; for (const { row } of seen) row.firstChild.setAttribute('aria-pressed', 'false');
-  const entries = [];
-  for (const { e } of seen.filter((x) => wanted(x.e))) entries.push({ startedDateTime: e.startedDateTime, request: { method: e.request.method, url: e.request.url, headers: e.request.headers, postData: e.request.postData }, response: { status: e.response.status, headers: e.response.headers, content: { text: (await body(e)).slice(0, 2e5) } } });
+  const entries = []; let cut = 0;
+  for (const { e } of seen.filter((x) => wanted(x.e))) {
+    const text = await body(e); if (text.length > 2e5) cut++;
+    entries.push({ startedDateTime: e.startedDateTime, request: { method: e.request.method, url: e.request.url, headers: e.request.headers, postData: e.request.postData }, response: { status: e.response.status, headers: e.response.headers, content: { text: text.slice(0, 2e5) } } });
+  }
   if (mine !== turn) return;
-  setMode('scan'); clearTimeout(timer); fileBytes = null; sealed = null; input.value = ''; bigText = JSON.stringify({ log: { entries } }); fileName = 'requests.har'; input.placeholder = `${plural(entries.length, 'request')} checked`; show();
+  setMode('scan'); clearTimeout(timer); fileBytes = null; sealed = null; input.value = ''; bigText = JSON.stringify({ log: { entries } }); fileName = 'requests.har'; input.placeholder = `${plural(entries.length, 'request')} checked${cut ? `. Only the first 200,000 characters of ${plural(cut, 'long response')} were read` : ''}`; show();
 };
 const theme = (t) => { document.documentElement.dataset.theme = t === 'dark' ? 'dark' : 'light'; };
 theme(api.panels.themeName); api.panels.setThemeChangeHandler?.(theme);
