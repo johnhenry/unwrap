@@ -2800,7 +2800,7 @@ const lineItem = (title, cls, ...rest) => el('li', '', el('span', '', el('b', cl
 async function safeView(mine) {
   const r = await redact(current(), { ...choice, tick: tick(mine, 'Checking') }), text = typeof r.value === 'string', total = r.found.reduce((n, f) => n + f.count, 0);
   const check = (key, label) => { const c = el('input'); c.type = 'checkbox'; c.checked = choice[key]; c.onchange = () => { choice[key] = c.checked; show(); }; return el('label', 'check', c, label); };
-  const [out, l] = field('Safe version'); out.readOnly = true; if (text) out.value = r.value.length > 1e6 ? `${r.value.slice(0, 1e6)}\n… cut here; Copy and Save give all of it` : r.value;
+  const [out, l] = field('Safe version'); out.readOnly = true; if (text) out.value = r.value.length > 1e6 ? `${r.value.slice(0, 1e6)}\n… cut here; Copy gives all of it` : r.value;
   const save = () => { const a = el('a'), name = (fileName || 'safe.txt').replace(/(\.[^.]*)?$/, (x) => `${fileName ? '-safe' : ''}${x}`); a.href = URL.createObjectURL(new Blob([r.value])); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); };
   return el('div', 'sealed safe', el('h2', '', total ? `${plural(total, 'secret')} masked` : 'Nothing to mask was found'),
     ...(total ? [] : [el('p', '', 'Read it through before you share it. Only secrets in a known format, or beside a name such as password or token, can be recognised.')]),
@@ -2873,6 +2873,7 @@ async function show(as) {
   result.replaceChildren(...out);
 }
 let fileName = '';
+if (window.top !== window) document.body.classList.add('nosave'); // pages shown inside another page may not save files
 const HINT = input.placeholder;
 let emptyText = 'Nothing to unwrap yet. Paste something, drop a file on the page, or pick an example.';
 function load(text, keep) { clearTimeout(timer); fileBytes = bigText = null; fileName = ''; input.placeholder = HINT; if (!keep) sealed = null; input.value = text; input.scrollTop = 0; show(); }
