@@ -24,7 +24,8 @@ async function selectedText(info, tab) {
 
 chrome.contextMenus.onClicked.addListener(async (info, tab) => {
   const opening = chrome.sidePanel.open({ windowId: tab.windowId }); // must start before any await, while the click still counts
+  opening.catch(() => {}); // reported below, once the selection is saved
   const selection = info.menuItemId === 'link' ? info.linkUrl : await selectedText(info, tab);
   await chrome.storage.session.set({ selection });
-  await opening;
+  try { await opening; } catch (e) { console.warn('The side panel did not open:', e.message); }
 });

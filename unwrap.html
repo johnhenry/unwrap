@@ -615,8 +615,16 @@ det((s) => {
 
 // --- URL
 const TRACKERS = /^(utm_\w+|fbclid|gclid|gclsrc|dclid|msclkid|mc_cid|mc_eid|igshid|_hsenc|_hsmi|yclid|twclid|ttclid|li_fat_id|si|ref_src|ref_url|vero_id|oly_anon_id|oly_enc_id|_ga|_gl|wbraid|gbraid|srsltid)$/i;
+/** How sure we are that text holding spaces is one URL: another &name= after the space settles it. Without one it may be
+ *  a sentence that starts with a link, so it is only offered as another reading. */
+function spacedUrl(s) {
+  if (/[^\S ]/.test(s) || s.length > 4000 || (s.match(/:\/\//g) || []).length > 1) return 0;
+  const at = s.indexOf(' ');
+  return s.slice(0, at).includes('?') && /&[\w.[\]%-]+=/.test(s.slice(at)) ? 0.9 : 0.15;
+}
 det((s) => {
-  if (/\s/.test(s) || !/^[a-z][a-z0-9+.-]*:\/\/\S+$/i.test(s)) return null;
+  const spaced = s.includes(' ') || /\s/.test(s), sure = spaced ? spacedUrl(s) : 0.94;
+  if (!sure || !/^[a-z][a-z0-9+.-]*:\/\/\S/i.test(s)) return null;
   let u; try { u = new URL(s); } catch { return null; }
   const fields = [{ k: 'Scheme', v: u.protocol.replace(':', '') }, { k: 'Host', v: u.hostname }];
   if (u.port) fields.push({ k: 'Port', v: u.port });
@@ -650,11 +658,15 @@ det((s) => {
     for (const [k] of params) if (TRACKERS.test(k)) c.searchParams.delete(k);
     fields.push({ k: 'Without tracking', v: c.href, tone: 'good' });
   }
+  if (spaced) {
+    fields.push({ k: 'Encoded', v: u.href, tone: 'good' });
+    warnings.push('This URL holds unescaped spaces. Many programs cut it off at the first one, so use the encoded form.');
+  }
   if (u.password) warnings.push('This URL embeds a password.');
   if (/[^\x00-\x7f]/.test(s) || u.hostname.startsWith('xn--') || u.hostname.includes('.xn--')) warnings.push(`Internationalised host; the real name on the wire is ${u.hostname}.`);
   if (u.protocol === 'http:' && !/^(localhost|127\.|\[::1\])/.test(u.host)) warnings.push('Plain http: traffic to this URL is not encrypted.');
   return {
-    kind: 'url', label: 'URL', confidence: 0.94,
+    kind: 'url', label: 'URL', confidence: sure,
     summary: `${u.host}${params.length ? ` · ${plural(params.length, 'parameter')}` : ''}${tracked ? ` · ${tracked} tracking` : ''}`,
     fields, children, warnings,
   };
@@ -1236,7 +1248,7 @@ function bestOf(s, ctx) {
 /** 'value' (clearly complete), 'hex' or 'base64' (complete, unless it is one line of something longer), or null. */
 function pieceKind(p, ctx, loose) {
   const n = bestOf(p, ctx);
-  if (n && (COMPLETE.has(n.kind) || (n.kind === 'uuid' && p.includes('-')) || (n.kind === 'cron' && n.confidence > 0.8) || (n.kind === 'color' && /^#|\(/.test(p)))) return 'value';
+  if (n && n.confidence >= 0.5 && (COMPLETE.has(n.kind) || (n.kind === 'uuid' && p.includes('-')) || (n.kind === 'cron' && n.confidence > 0.8) || (n.kind === 'color' && /^#|\(/.test(p)))) return 'value';
   if (HEXISH.test(p)) return 'hex';
   if (!B64ISH.test(p)) return null;
   const b = b64ToBytes(p);
