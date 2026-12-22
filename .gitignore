@@ -1,0 +1,7 @@
+node_modules/
+.DS_Store
+.claude/
+# made by mac/build.sh
+mac/Unwrap.app/
+mac/Unwrap.iconset/
+mac/Resources/

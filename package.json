@@ -1,0 +1,12 @@
+{
+  "name": "@johnhenry/unwrap",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Name an opaque string, open every layer inside it, change what you find and wrap it back up.",
+  "type": "module",
+  "bin": { "unwrap": "bin/unwrap.mjs" },
+  "exports": { ".": "./src/index.mjs", "./render": "./src/render.mjs" },
+  "files": ["bin", "src/*.mjs", "README.md"],
+  "engines": { "node": ">=20" },
+  "scripts": { "test": "node --test", "build": "node build.mjs" }
+}
