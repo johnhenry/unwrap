@@ -59,7 +59,7 @@ There are no host permissions. The DevTools panel needs none.
 
 **Remote code**: none.
 
-**Privacy Policy URL**: TO FILL IN. The text is `PRIVACY.md`; it needs a public address.
+**Privacy Policy URL**: https://github.com/johnhenry/unwrap/blob/main/PRIVACY.md
 
 ## Distribution
 
@@ -70,7 +70,7 @@ There are no host permissions. The DevTools panel needs none.
 
 **Publisher Name**: John Henry
 **Contact Email**: TO FILL IN. It is shown publicly.
-**Support URL**: https://github.com/johnhenry/unwrap/issues (needs the repository to be public)
+**Support URL**: https://github.com/johnhenry/unwrap/issues
 
 ## Version History
 

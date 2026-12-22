@@ -1,7 +1,6 @@
 {
   "name": "@johnhenry/unwrap",
   "version": "0.2.0",
-  "private": true,
   "description": "Name an opaque string, open every layer inside it, hide the secrets, change a value and wrap it back up.",
   "keywords": ["decode", "jwt", "base64", "protobuf", "redact", "secrets", "har", "cli", "mcp"],
   "author": "John Henry",

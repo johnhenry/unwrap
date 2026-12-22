@@ -6,11 +6,13 @@ It reads JWTs, base64, hex, gzip/zlib, URLs, JSON, cookies, curl commands, HTTP 
 
 ## Command line
 
-Needs Node 20 or later. From this folder:
+Needs Node 20 or later.
 
 ```bash
-npm install -g --install-links .
+npm install -g @johnhenry/unwrap
 ```
+
+From a copy of this repository, use `npm install -g --install-links .` instead.
 
 The package is `@johnhenry/unwrap`. The npm package called plain `unwrap` is an unrelated tool by someone else, so don't run `npx unwrap` unless this one is installed.
 
