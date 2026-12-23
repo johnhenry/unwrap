@@ -233,7 +233,7 @@ export interface Found {
   children?: { label: string; input: string | Uint8Array; seal?: (value: string | Uint8Array) => string | Uint8Array | Promise<string | Uint8Array> }[];
 }
 
-/** Add a detector for text. It must be synchronous. Applies to the whole program and cannot be removed. */
+/** Add a detector for text. It must be synchronous: a promise counts as no match. Applies to the whole program and cannot be removed. */
 export function addDetector(detect: (text: string, context: { now: number }) => Found | null): void;
 /** Add a detector for bytes that are not text. `magic` names a file type that was recognised by its first bytes. */
 export function addByteDetector(detect: (bytes: Uint8Array, context: { now: number }, magic: string | null) => Found | null | Promise<Found | null>): void;

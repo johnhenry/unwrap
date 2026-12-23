@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- `verifyChain` and `unwrap verify --host` can check an IPv6 address, bare or in brackets, however it is spelled.
+- `verifyJwt` on text that is not a token now throws an `Error` that says so, not an internal `TypeError`.
+- A detector added with `addDetector` that returns a promise counts as no match. Before, it could break `analyze`.
+- The `scan` tool of the MCP server takes `personal`, like the library and the command.
+- Documentation: the missing exports in the API reference, the shape of `--json` and `toPlain` output, environment variables, the MCP tools' arguments, and more about your own formats.
+
 ## 0.2.0 (2026-12-22)
 
 The first version on npm. A new package, never published under another name.

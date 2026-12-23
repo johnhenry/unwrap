@@ -1100,7 +1100,7 @@ const LOOSE_WHOLE = new Set(['hex', 'base64', 'base32', 'url', 'query', 'percent
 const HEXISH = /^(?:0x)?(?:[0-9a-f]{2}){8,}$/i, B64ISH = /^[A-Za-z0-9+/_-]{14,}={0,2}$/;
 function bestOf(s, ctx) {
   let best = null;
-  for (const d of D) { try { const n = d(s, ctx); if (n && (!best || n.confidence > best.confidence)) best = n; } catch { /* no match */ } }
+  for (const d of D) { try { const n = askDetector(d, s, ctx); if (n && (!best || n.confidence > best.confidence)) best = n; } catch { /* no match */ } }
   return best;
 }
 /** 'value' (clearly complete), 'hex' or 'base64' (complete, unless it is one line of something longer), or null. */
@@ -1173,11 +1173,18 @@ function several(s, ctx, level) {
   };
 }
 
+// A detector for text must answer at once. A promise is no answer: it counts as no match, and its failure is ignored.
+function askDetector(d, s, ctx) {
+  const n = d(s, ctx);
+  if (typeof n?.then !== 'function') return n;
+  n.then(null, () => {});
+  return null;
+}
 function detectAll(s, ctx, depth) {
   const out = [];
   if (s.length <= 4e6) {
     for (const d of D) {
-      try { const n = d(s, ctx); if (n) out.push(n); } catch { /* a detector that throws simply does not match */ }
+      try { const n = askDetector(d, s, ctx); if (n) out.push(n); } catch { /* a detector that throws simply does not match */ }
     }
   }
   out.push(textNode(s, depth));
@@ -1189,7 +1196,7 @@ export function quickKind(s, ctx) {
   if (s.length > 2e5) return null;
   const t = s.trim();
   for (const d of D) {
-    try { const n = d(t, ctx); if (n && n.confidence >= 0.6 && n.kind !== 'number') return n.kind; } catch {}
+    try { const n = askDetector(d, t, ctx); if (n && n.confidence >= 0.6 && n.kind !== 'number') return n.kind; } catch {}
   }
   return null;
 }

@@ -50,7 +50,9 @@ async function importKey(text, alg, usage, kid) {
 /** { ok, detail } */
 export async function verifyJwt(token, key) {
   const [h, p, sig] = token.trim().split('.');
-  const header = JSON.parse(new TextDecoder().decode(b64ToBytes(h)));
+  let header;
+  try { header = JSON.parse(new TextDecoder().decode(b64ToBytes(h))); } catch { /* reported below */ }
+  if (typeof header?.alg !== 'string') throw new Error('That text is not a JSON Web Token: it has no readable header that names an algorithm.');
   const { use, hmac } = algParams(header.alg);
   if (!sig) return { ok: false, detail: 'The token has no signature.' };
   const bytes = b64ToBytes(sig), data = toBytes(`${h}.${p}`);
@@ -81,7 +83,11 @@ async function signedBy(cert, issuer) {
   else throw new Error(`cannot check ${cert.sigAlg} signatures`);
   return crypto.subtle.verify(use, await crypto.subtle.importKey('spki', issuer.spki, imp, false, ['verify']), sig, cert.tbs);
 }
-const hostFits = (host, san) => { const h = host.toLowerCase(), s = san.toLowerCase(); return h === s || (s.startsWith('*.') && h.split('.').slice(1).join('.') === s.slice(2)); };
+// An IPv6 address has many spellings, so compare the one the URL parser writes. Other names stay as they are.
+const oneSpelling = (name) => { if (name.includes(':')) try { return new URL(`http://[${name}]`).hostname; } catch { /* not an address */ } return name.toLowerCase(); };
+// The host in what people type: a name, an address, a [bracketed] address with a port, or the start of a URL.
+const hostOnly = (typed) => { const t = typed.trim().replace(/^https?:\/\//i, ''), bracketed = t.match(/^\[([^\]]*)\]/); return bracketed ? bracketed[1] : /^[^/]*:[^/]*:/.test(t) ? t.replace(/\/.*$/, '') : t.replace(/[:/].*$/, ''); };
+const hostFits = (host, san) => { const h = oneSpelling(host), s = oneSpelling(san); return h === s || (s.startsWith('*.') && h.split('.').slice(1).join('.') === s.slice(2)); };
 /** Check a PEM bundle, leaf first. { ok, steps:[{ ok, detail }] } */
 export async function verifyChain(pem, { host, now = Date.now() } = {}) {
   const tree = await analyze(pem, { now });
@@ -89,7 +95,7 @@ export async function verifyChain(pem, { host, now = Date.now() } = {}) {
   if (!certs.length) throw new Error('No certificates found.');
   const steps = [], add = (ok, detail) => steps.push({ ok, detail });
   const leaf = certs[0], names = leaf.sans.length ? leaf.sans : [leaf.cn];
-  if (host) { const h = host.trim().replace(/^https?:\/\//i, '').replace(/[:/].*$/, ''); const fits = names.some((s) => hostFits(h, s)); add(fits, fits ? `${h} is covered by ${leaf.cn}.` : `${h} is not covered. The certificate is for ${names.join(', ')}.`); }
+  if (host) { const h = hostOnly(host); const fits = names.some((s) => hostFits(h, s)); add(fits, fits ? `${h} is covered by ${leaf.cn}.` : `${h} is not covered. The certificate is for ${names.join(', ')}.`); }
   for (const c of certs) if (c.na < now) add(false, `${c.cn} expired ${rel(c.na, now)}.`); else if (c.nb > now) add(false, `${c.cn} is not valid until ${rel(c.nb, now)}.`); else add(true, `${c.cn} is within its dates (expires ${rel(c.na, now)}).`);
   for (const [i, c] of certs.entries()) {
     const up = certs[i + 1] || (c.selfSigned ? c : null);

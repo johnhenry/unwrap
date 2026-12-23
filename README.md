@@ -114,7 +114,7 @@ Unwrap reads hostile text: pasted strings, tokens and logs. It is not a security
 
 Part of the [`@johnhenry`](https://opensource.johnhenry.me/) family. It depends on none of the others, and none depends on it.
 
-- **[Orrery](https://opensource.johnhenry.me/orrery/)** -- runs `analyze`, `setValue` and `redact` from the published package in your browser, so you can try them without installing anything.
+- **[Orrery](https://opensource.johnhenry.me/orrery/)** -- runs `analyze`, `rewrap`, `redact` and `scan` from the published package in your browser, so you can try them without installing anything.
 
 ## Working on it
 

@@ -1,6 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { redact, scan, parseProto, setSchemas } from './src/index.mjs';
+import { execFileSync } from 'node:child_process';
+import { mkdtempSync, readFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { redact, scan, parseProto, setSchemas, verifyChain, verifyJwt } from './src/index.mjs';
 import { renderScan, renderRedaction } from './src/render.mjs';
 const u = (x) => Buffer.from(x).toString('base64url');
 const jwt = (p) => `${u('{"alg":"HS256"}')}.${u(JSON.stringify(p))}.${u('0123456789abcdef0123456789abcdef')}`;
@@ -78,4 +82,27 @@ test('a wide table is not read over and over', async () => {
   const r = await redact(`user\tpassword\tnote\n${big}`); assert.ok(!r.value.includes('-Zebra')); assert.match(r.value, /bob7\tREDACTED-PASSWORD-8\tnote 7/);
   for (const s of ['password | '.repeat(2e4), 'password\n'.repeat(2e4), 'password '.repeat(2e4), 'mysql '.repeat(2e4) + '-p', '"password",'.repeat(2e4)]) await redact(s);
   const used = process.cpuUsage(t), ms = (used.user + used.system) / 1000; assert.ok(ms < 20000, `${ms} ms of processor time`);
+});
+
+test('a certificate is checked for an IPv6 host however it is written', async () => {
+  const d = mkdtempSync(join(tmpdir(), 'unwrap-ip6-'));
+  execFileSync('openssl', ['req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-keyout', 'key.pem', '-out', 'cert.pem', '-days', '2', '-subj', '/CN=example.test', '-addext', 'subjectAltName=DNS:example.test,IP:127.0.0.1,IP:::1,IP:2001:db8::1'], { cwd: d, stdio: 'pipe' });
+  const pem = readFileSync(join(d, 'cert.pem'), 'utf8'), covered = async (host) => (await verifyChain(pem, { host })).steps[0];
+  for (const host of ['::1', '[::1]', '[::1]:443', 'https://[::1]:8443/path', '0:0:0:0:0:0:0:1', '2001:db8::1', '2001:0DB8:0:0:0:0:0:1', 'example.test:443', 'https://example.test/a', '127.0.0.1:80']) assert.equal((await covered(host)).ok, true, host);
+  for (const host of ['::2', '[2001:db8::2]:443', 'other.test', '127.0.0.2']) assert.equal((await covered(host)).ok, false, host);
+  assert.match((await covered('[::2]:443')).detail, /^::2 is not covered/);
+});
+test('verifying text that is not a token says so', async () => {
+  const b = (x) => Buffer.from(x).toString('base64url');
+  for (const s of ['', 'hello', 'a.b.c', `${b('not json')}.e30.x`, `${b('null')}.e30.x`, `${b('{"typ":"JWT"}')}.e30.x`]) await assert.rejects(verifyJwt(s, 'k'), { name: 'Error', message: /not a JSON Web Token/ }, s);
+});
+test('a detector that returns a promise does not match, and does not break anything', async () => {
+  // Detectors cannot be removed, so these run in their own process.
+  const code = `import { addDetector, analyze, scan } from './src/index.mjs';
+addDetector(async () => null);
+addDetector(async () => { throw new Error('late'); });
+addDetector(async () => ({ kind: 'late', label: 'Late', confidence: 1 }));
+console.log((await analyze('zzz qqq')).kind, (await analyze('eyJ1c2VyIjoiYWRhIn0=')).kind);
+await scan('zzz qqq\\n');`;
+  assert.equal(execFileSync(process.execPath, ['--input-type=module', '-e', code], { cwd: import.meta.dirname, encoding: 'utf8', stdio: 'pipe' }), 'text base64\n');
 });
