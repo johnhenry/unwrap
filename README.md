@@ -118,7 +118,19 @@ Part of the [`@johnhenry`](https://opensource.johnhenry.me/) family. It depends 
 
 ## Working on it
 
-`npm test` runs the tests, which also run every example in these documents. Some call `openssl`, `ssh-keygen` and `zip`. [AGENTS.md](AGENTS.md) has the rest, and [RELEASING.md](RELEASING.md) covers npm, the Chrome Web Store and the Mac app.
+`npm test` runs the tests, which also run every example in these documents. [AGENTS.md](AGENTS.md) has the rest, and [RELEASING.md](RELEASING.md) covers npm, the Chrome Web Store and the Mac app.
+
+### Requirements
+
+- **Node 26 or later, and npm.** `npm ci` installs the one development dependency, TypeScript, for `npm run typecheck`.
+- **`openssl`**, required by `npm test`. `certificate chains` in `extend.test.mjs` and `a certificate is checked for an IPv6 host however it is written` in `fixes.test.mjs` make their certificates with it.
+- **`ssh-keygen` and `zip`**, required by `npm test`. `saml, xml, ssh, zip, stack traces, trace headers` in `extend.test.mjs` makes a key and an archive with them.
+- **`/bin/sh`**, required by `npm test`. `extend.test.mjs` runs a rebuilt curl command through it.
+- **macOS with Xcode's command line tools**, only for `mac/build.sh` and `npm run release`. They call `swiftc`, `lipo`, `iconutil`, `codesign`, `plutil` and `ditto`.
+
+A missing tool fails its test with `spawnSync <tool> ENOENT`. No test is skipped: CI runs them all on `ubuntu-latest`, where the three tools are already installed.
+
+On NixOS the nixpkgs attributes are `openssl openssh zip`.
 
 ## License
 
