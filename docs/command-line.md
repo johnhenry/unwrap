@@ -51,6 +51,30 @@ unwrap --proto order.proto --message Order "$PAYLOAD"        # protobuf with its
 
 A key can also come from the `UNWRAP_KEY` environment variable. An edited token comes back unsigned unless you give its key.
 
+| Environment variable | Meaning |
+| --- | --- |
+| `UNWRAP_KEY` | The key for `verify` and `set`, when there is no `--key-file` |
+| `XDG_CONFIG_HOME` | `formats.json` and `protos` are read from `$XDG_CONFIG_HOME/unwrap` instead of `~/.config/unwrap` |
+| `NO_COLOR` | Set to anything but empty: plain output |
+| `FORCE_COLOR` | Set to anything but empty (`0` too): colour even when the output is not a terminal, except the report of `redact`. `--no-color` and `NO_COLOR` win |
+
+## JSON output
+
+With `--json`:
+
+| Command | Prints |
+| --- | --- |
+| decode | The tree, as [`toPlain`](api.md#toplain) makes it |
+| `diff` | The [`compareTrees`](api.md#comparetrees) result: `{ label, via?, status, changes, children, count, summary? }` |
+| `verify` of a token | `{ ok, detail }`. The token's warnings are not included |
+| `verify` of certificates | `{ ok, steps: [{ ok, detail }] }` |
+| `verify --hash` | `{ ok, alg, actual, detail }` |
+| `redact` | `{ value, found, unchecked, notes }`. When the result is binary, `base64` takes the place of `value` |
+| `scan`, one file | `{ file, ... }` with the [`scan`](redact-and-scan.md#scan) result. `file` is `-` for standard input |
+| `scan`, several files | A list of those |
+
+`--json` changes nothing for `set`, `--pick` and `mcp`.
+
 **Exit codes:** 0 fine; 1 values differ, a check failed, a scan found a problem or nothing was found; 2 wrong usage.
 
 ## Several values at once
@@ -65,12 +89,14 @@ An input that holds several complete values, such as two URLs or a list of UUIDs
 claude mcp add unwrap -- unwrap mcp
 ```
 
-| Tool | Does |
-| --- | --- |
-| `unwrap` | Names a value and opens every layer |
-| `compare` | Reports what differs between two values |
-| `set_value` | Changes a buried value and rebuilds the string |
-| `redact` | Masks secrets in a text |
-| `scan` | Lists secrets, tokens and IDs in a log or HAR file |
+| Tool | Arguments (`?` is optional) | Does |
+| --- | --- | --- |
+| `unwrap` | `input`, `as?` | Names a value and opens every layer |
+| `compare` | `a`, `b` | Reports what differs between two values |
+| `set_value` | `input`, `path`, `value`, `in?` | Changes a buried value and rebuilds the string |
+| `redact` | `input`, `personal?`, `strict?` | Masks secrets in a text |
+| `scan` | `input`, `personal?` | Lists secrets, tokens and IDs in a log or HAR file |
 
-They only read what the agent passes in. They take no keys, open no files and use no network. What you decode does reach the agent and its model, so use `redact` first when that matters.
+The server speaks protocol revisions `2026-07-28`, `2025-11-25`, `2025-06-18`, `2025-03-26` and `2024-11-05`.
+
+When it starts, the server loads your [formats](formats.md#patterns) and `.proto` schemas, from the default places or from `--formats`, `--proto` and `--message`. After that, the tools only read what the agent passes in. They take no keys, open no files and use no network. What you decode does reach the agent and its model, so use `redact` first when that matters.

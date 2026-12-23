@@ -31,7 +31,7 @@ console.log(order.children[0].kind); // → timestamp
 | `link` | An `http` or `https` address. `{0}` is the whole match, `{group}` a named group |
 | `secret` | `true` masks it in `redact` and lists it in `scan` |
 
-It throws on a missing name or pattern, a pattern that is not valid, and any other kind of link. Patterns run on what people paste, so avoid nested repeats such as `(a+)+`, which can take very long.
+It throws on a missing name or pattern, a pattern that is not valid, and any other kind of link. Patterns are compiled with the `u` flag, which rejects needless escapes such as `\\-` outside brackets. They are not tried on values longer than 4000 characters. Patterns run on what people paste, so avoid nested repeats such as `(a+)+`, which can take very long.
 
 The command line reads the same list from `~/.config/unwrap/formats.json`. The page, the extension and the Mac app have a box for it.
 
@@ -55,7 +55,9 @@ The best fitting message is used. Pass `message: 'Order'` to always use that one
 
 ## Detectors
 
-`addDetector(fn)` adds a function that gets trimmed text and returns a layer, or `null`. It must not be async. An error counts as "no match".
+`addDetector(fn)` adds a function that gets trimmed text and a context `{ now }` (the time that "expired" is measured from, in milliseconds), and returns a layer, or `null`. It must not be async: a promise counts as "no match", and so does an error.
+
+A layer needs `kind`, `label` and `confidence`. It may also have `summary`, `fields`, `warnings`, `json`, `text` and `children`.
 
 ```js
 import { addDetector, analyze } from '@johnhenry/unwrap';

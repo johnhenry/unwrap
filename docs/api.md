@@ -9,7 +9,9 @@ Everything below is exported from `@johnhenry/unwrap`. The text views are in [`@
 | See what differs | [`compareTrees`](#comparetrees), [`diffJson`](#diffjson) |
 | Check a signature, certificate or hash | [`verifyJwt`](#verifyjwt), [`verifyChain`](#verifychain), [`verifyHash`](#verifyhash) |
 | Mask secrets, or list them | [`redact`, `isSensitive`](redact-and-scan.md#redact), [`scan`](redact-and-scan.md#scan) |
-| Add your own formats | [`setFormats`, `setSchemas`, `addDetector`](formats.md) |
+| Add your own formats | [`setFormats`, `setSchemas`, `addDetector`, `addByteDetector`](formats.md) |
+| Read a `.proto` schema without loading it | [`parseProto`](formats.md#protobuf-schemas) |
+| Describe a scan result, or split a HAR file into requests | [`places`, `scanTitle`, `harRequests`](redact-and-scan.md#scan) |
 
 ## Open a value
 
@@ -145,7 +147,7 @@ A failed check returns `ok: false` and a `detail` sentence. These functions thro
 
 `verifyJwt(token, key)` → `Promise<{ ok, detail }>`
 
-`key` is text: a PEM public key or certificate, a JWK, a JWKS or the shared secret. It throws when a token names a shared-secret algorithm but the key is public, which stops the usual key confusion attack. It also throws for text that is not a token.
+`key` is text: a PEM public key or certificate, a JWK, a JWKS or the shared secret. It throws when a token names a shared-secret algorithm but the key is public, which stops the usual key confusion attack. It also throws for text that is not a token, saying so.
 
 **It checks the signature only.** The dates are in the `jwt` layer's `fields` and `warnings`; issuer and audience are yours to check. To let someone into your service, use a library made for that.
 
@@ -153,7 +155,7 @@ A failed check returns `ok: false` and a `detail` sentence. These functions thro
 
 `verifyChain(pem, { host, now }?)` → `Promise<{ ok, steps }>`
 
-`pem` is a bundle with the leaf first. It checks signatures, dates, and the host name if you give one. Each step is `{ ok, detail }`, where `ok: null` is a remark. **It does not check whether anyone trusts the root.**
+`pem` is a bundle with the leaf first. It checks signatures, dates, and the host name if you give one. `host` is a name, an IPv4 or IPv6 address (with or without brackets), or the start of a URL. A port and path are ignored; write an IPv6 address in brackets to give it a port. Each step is `{ ok, detail }`, where `ok: null` is a remark. **It does not check whether anyone trusts the root.**
 
 ### verifyHash
 
@@ -188,5 +190,24 @@ console.log(JSON.stringify(toPlain(tree)).startsWith('{"kind":"color"')); // →
 | `renderScan(result, { color, full }?)` | What `unwrap scan` prints |
 | `safe(text)` | Shows control and invisible characters as escapes |
 | `painter(on)` | `(style, text) => text` with terminal colours |
+
+### toPlain
+
+`toPlain` renames some things and leaves others out. Each layer has:
+
+| Property | Present | From the [Layer](#layer) |
+| --- | --- | --- |
+| `kind`, `label` | always | the same |
+| `from` | inside another layer | `via` |
+| `summary` | when there is one | the same |
+| `fields` | always, may be empty | `{ name, value, status? }` for `{ k, v, tone? }`, where `status` is `good`, `warning` or `bad` |
+| `warnings` | when there are any | the same |
+| `json`, `text` | when there is one | the same |
+| `input` | when it differs from `text` | the same |
+| `base64` | binary layers | `bytes`, as base64 |
+| `alternatives` | when there are other readings | the `kind` of each of `alts` |
+| `children` | when something was found inside | the same, converted |
+
+`confidence`, `jsonText`, `hex`, `image` and `truncated` are not included. Because `jsonText` is left out, a number in `json` that is too long for JavaScript loses its last digits.
 
 Decoded data can hold terminal control codes. The `render` functions escape them. Use `safe` when you print a layer's text yourself.
