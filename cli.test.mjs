@@ -70,6 +70,11 @@ test('mcp: old and new handshakes', () => {
   const now = ask({ id: 1, method: 'server/discover', params: meta('2026-07-28') }, { id: 2, method: 'tools/list', params: meta('2026-07-28') }, { id: 3, method: 'tools/list', params: meta('1900-01-01') }, { id: 4, method: 'tools/call', params: { ...meta('2026-07-28'), name: 'set_value', arguments: { input: '{"a":1}', path: '$.a', value: '2' } } });
   assert.deepEqual(now[0].result.supportedVersions, ['2026-07-28']); assert.equal(now[1].result.resultType, 'complete'); assert.equal(now[2].error.code, -32022); assert.equal(now[3].result.content[0].text, '{"a":2}');
 });
+test('mcp: scan lists personal data only when asked', () => {
+  const lines = [true, false, undefined].map((personal, id) => JSON.stringify({ jsonrpc: '2.0', id, method: 'tools/call', params: { name: 'scan', arguments: { input: 'mail to a@example.test\n', personal } } }));
+  const [on, off, unset] = run(['mcp'], lines.join('\n') + '\n').out.trim().split('\n').map((l) => JSON.parse(l).result.content[0].text);
+  assert.match(on, /email/i); assert.equal(off, unset); assert.match(off, /Nothing needs attention/);
+});
 test('split and whole', () => {
   assert.match(run([], 'https://a.example.test/\nhttps://b.example.test/').out, /^Several values  2 values/);
   assert.match(run(['--split', 'red', 'shoes']).out, /^Several values/); assert.equal(run(['--split', 'red']).code, 1);

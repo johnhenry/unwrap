@@ -19,14 +19,14 @@ const TOOLS = [
   { name: 'redact', title: 'Make text safe to share', annotations, description: 'Mask passwords, tokens and keys in any text, including ones buried inside base64, gzip, JWTs, URLs and JSON, and rebuild the layers around them. Returns the safe text, then what was masked and what could not be identified. Use before quoting logs, commands or configuration anywhere.',
     inputSchema: { type: 'object', properties: { input: str('The text to clean'), personal: { type: 'boolean', description: 'Also mask email addresses, IPv4 addresses and card numbers' }, strict: { type: 'boolean', description: 'Also mask long random-looking values that cannot be identified' } }, required: ['input'] } },
   { name: 'scan', title: 'Scan a log or HAR file', annotations, description: 'List exposed secrets, expired tokens, IDs, addresses and the time span in the text of a log or HAR file, with line or request numbers. Secret values are never returned.',
-    inputSchema: { type: 'object', properties: { input: str('The text of the file') }, required: ['input'] } },
+    inputSchema: { type: 'object', properties: { input: str('The text of the file'), personal: { type: 'boolean', description: 'Also list email addresses, IPv4 addresses and card numbers as exposed data' } }, required: ['input'] } },
 ];
 async function call(name, a) {
   const open = async (v) => { const t = await analyze(v); if (!t) throw new Error('The input is empty.'); return t; };
   if (name === 'unwrap') { const t = await analyze(a.input, { as: a.as }); return t ? renderTree(t) : 'The input is empty.'; }
   if (name === 'compare') return renderDiff(compareTrees(await open(a.a), await open(a.b)));
   if (name === 'redact') { const r = await redact(a.input, { personal: a.personal === true, strict: a.strict === true }); return `${r.value}\n\n---\n${renderRedaction(r)}`; }
-  if (name === 'scan') return renderScan(await scan(a.input));
+  if (name === 'scan') return renderScan(await scan(a.input, { personal: a.personal === true }));
   const r = await setValue(await open(a.input), a.path, a.value, { in: a.in });
   return [r.value, ...r.notes.map((n) => `Note: ${n}`)].join('\n\n');
 }
