@@ -74,7 +74,7 @@ The library uses only Web APIs, so it works in a page as it is, with or without 
 
 ```html
 <script type="module">
-  import { analyze } from 'https://esm.sh/@johnhenry/unwrap@0.2.0';
+  import { analyze } from 'https://esm.sh/@johnhenry/unwrap@0.2.1';
   const tree = await analyze('1700000000');
   document.body.textContent = tree.summary;
 </script>
