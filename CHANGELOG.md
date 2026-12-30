@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.2.1 (2026-12-26)
+## 0.2.1 (2026-12-30)
 
 - `verifyChain` and `unwrap verify --host` can check an IPv6 address, bare or in brackets, however it is spelled.
 - `verifyJwt` on text that is not a token now throws an `Error` that says so, not an internal `TypeError`.
