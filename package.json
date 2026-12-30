@@ -1,6 +1,6 @@
 {
   "name": "@johnhenry/unwrap",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Name an opaque string, open every layer inside it, hide the secrets, change a value and wrap it back up.",
   "keywords": [
     "decode",
